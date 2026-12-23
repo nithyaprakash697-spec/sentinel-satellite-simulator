@@ -6,42 +6,60 @@ import { publicUrl } from '../data/publicUrl.js';
 import { QUALITY_PRESETS, hubbleOrbitPoint, makeGlowTexture } from './paths.js';
 import SpacecraftModel from './SpacecraftModel.jsx';
 
-function extractTextures(gltf, preferEmissive = false) {
-  let map = null;
-  let normalMap = null;
-  gltf.scene.traverse((o) => {
-    if (!o.isMesh) return;
-    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!mat) return;
-    if (!map) {
-      map = (preferEmissive ? mat.emissiveMap || mat.map : mat.map) || null;
+/**
+ * Normalizes a NASA GLB mesh (preserving its exact cubemap-cross UVs,
+ * geometry, and normalMap!) to a sphere of radius `targetRadius` centred on (0,0,0).
+ */
+function usePlanetModel(url, targetRadius, { emissiveOnly = false } = {}) {
+  const gltf = useGLTF(url, false, false);
+  return useMemo(() => {
+    const clone = gltf.scene.clone(true);
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const s = (targetRadius * 2) / maxDim;
+
+    const wrapper = new THREE.Group();
+    const inner = new THREE.Group();
+    inner.scale.setScalar(s);
+    clone.position.copy(center).multiplyScalar(-s);
+
+    clone.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (obj.geometry) {
+        obj.geometry.computeBoundingBox();
+        obj.geometry.computeBoundingSphere();
+      }
+      const oldMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (!oldMat) return;
+      const map = (emissiveOnly ? oldMat.emissiveMap || oldMat.map : oldMat.map) || null;
       if (map) {
         map.colorSpace = THREE.SRGBColorSpace;
         map.needsUpdate = true;
       }
-    }
-    if (!normalMap && mat.normalMap) {
-      normalMap = mat.normalMap;
-    }
-  });
-  return { map, normalMap };
-}
+      if (emissiveOnly) {
+        obj.material = new THREE.MeshBasicMaterial({
+          map,
+          color: '#fff0c8',
+          toneMapped: false,
+        });
+      } else {
+        obj.material = new THREE.MeshStandardMaterial({
+          map,
+          normalMap: oldMat.normalMap || null,
+          normalScale: EARTH_NORMAL_SCALE,
+          roughness: 0.85,
+          metalness: 0.04,
+        });
+      }
+    });
 
-function useEarthTextures() {
-  const earth = useGLTF(publicUrl('assets/models/earth/earth.glb'), false, false);
-  const clouds = useGLTF(publicUrl('assets/models/earth/earth-clouds.glb'), false, false);
-  const sun = useGLTF(publicUrl('assets/models/sun/sun.glb'), false, false);
-  return useMemo(() => {
-    const e = extractTextures(earth);
-    const c = extractTextures(clouds);
-    const s = extractTextures(sun, true);
-    return {
-      earthMap: e.map,
-      earthNormal: e.normalMap,
-      cloudsMap: c.map,
-      sunMap: s.map,
-    };
-  }, [earth, clouds, sun]);
+    inner.add(clone);
+    wrapper.add(inner);
+    return wrapper;
+  }, [gltf, targetRadius, emissiveOnly]);
 }
 
 const ATMOSPHERE_VERT = /* glsl */ `
@@ -88,7 +106,7 @@ function Atmosphere({ radius, color = '#58b7ff' }) {
 
 const BEAM_SEGMENTS = 24;
 const EARTH_VIEW_CAM = new THREE.Vector3(0, 4.4, 16.5);
-const EARTH_NORMAL_SCALE = new THREE.Vector2(0.35, 0.35);
+const EARTH_NORMAL_SCALE = new THREE.Vector2(0.4, 0.4);
 const ORIGIN = new THREE.Vector3(0, 0, 0);
 
 export default function EarthWorld({
@@ -108,12 +126,16 @@ export default function EarthWorld({
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
   const orbit = mission.orbit;
   const earthRadius = orbit.earthSceneRadius ?? 4.55;
-  const textures = useEarthTextures();
+
+  // Render the ACTUAL NASA GLB meshes directly so cubemap-cross UVs map
+  // seamlessly across the entire sphere with zero white cutouts or seams!
+  const earthModel = usePlanetModel(publicUrl('assets/models/earth/earth-clouds.glb'), earthRadius);
+  const sunModel = usePlanetModel(publicUrl('assets/models/sun/sun.glb'), 2.3, { emissiveOnly: true });
+
   const glowTex = useMemo(() => makeGlowTexture('rgba(255,238,196,0.95)', 'rgba(255,170,80,0)'), []);
   useEffect(() => () => glowTex.dispose(), [glowTex]);
 
   const earthGroup = useRef(null);
-  const cloudRef = useRef(null);
   const outerRef = useRef(null);
   const dirMarkerRef = useRef(null);
 
@@ -219,7 +241,6 @@ export default function EarthWorld({
     const simSec = simTimeRef.current;
 
     if (earthGroup.current) earthGroup.current.rotation.y += dt * 0.032;
-    if (cloudRef.current) cloudRef.current.rotation.y += dt * 0.044;
 
     // 1. Save previous satellite position BEFORE advancing it.
     prevSatPos.current.copy(satPos.current);
@@ -276,8 +297,6 @@ export default function EarthWorld({
     if (controls) {
       const a = anim.current;
       if (focus) {
-        // Always translate camera + target by the satellite's actual displacement
-        // so the spacecraft stays locked in view even during transition.
         tmpDelta.subVectors(satPos.current, prevSatPos.current);
         if (a.active) {
           a.tgtTo.add(tmpDelta);
@@ -300,6 +319,11 @@ export default function EarthWorld({
         controls.target.lerpVectors(a.tgtFrom, a.tgtTo, e);
         if (a.t >= 1) a.active = false;
       }
+      // Guard against NaN camera coordinates ever blanking the frame.
+      if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+        camera.position.copy(EARTH_VIEW_CAM);
+        controls.target.copy(ORIGIN);
+      }
       controls.update();
     }
   });
@@ -309,18 +333,15 @@ export default function EarthWorld({
   return (
     <>
       <color attach="background" args={['#02040d']} />
-      <ambientLight intensity={0.38} color="#9ec0ff" />
-      <hemisphereLight args={['#a8cbff', '#0d1a3d', 0.55]} />
-      <directionalLight position={[14, 7, 12]} intensity={2.6} color="#fff4e2" />
+      <ambientLight intensity={0.42} color="#9ec0ff" />
+      <hemisphereLight args={['#a8cbff', '#0f1f48', 0.6]} />
+      <directionalLight position={[14, 7, 12]} intensity={2.5} color="#fff4e2" />
 
       <Stars radius={120} depth={60} count={preset.stars} factor={5} saturation={0.2} fade speed={0.25} />
 
-      {/* Distant Sun disc + halo */}
+      {/* Distant Sun (actual NASA cubemap-cross GLB mesh) */}
       <group position={[-28, 14, -48]}>
-        <mesh>
-          <sphereGeometry args={[2.3, 28, 20]} />
-          <meshBasicMaterial map={textures.sunMap} color="#fff0c8" toneMapped={false} />
-        </mesh>
+        <primitive object={sunModel} />
         <sprite scale={[26, 26, 1]}>
           <spriteMaterial
             map={glowTex}
@@ -334,32 +355,10 @@ export default function EarthWorld({
         </sprite>
       </group>
 
-      {/* Complete 3D Earth with continents/oceans, clouds, and atmospheric rim */}
+      {/* Complete 3D Earth with clouds (actual NASA cubemap-cross GLB mesh) + atmosphere */}
       <group rotation={[0, 0, 0.28]}>
         <group ref={earthGroup} rotation={[0, -1.1, 0]}>
-          <mesh>
-            <sphereGeometry args={[earthRadius, preset.earthSegments, Math.round(preset.earthSegments / 2) + 4]} />
-            <meshStandardMaterial
-              map={textures.earthMap}
-              normalMap={textures.earthNormal || undefined}
-              normalScale={EARTH_NORMAL_SCALE}
-              roughness={0.82}
-              metalness={0.05}
-            />
-          </mesh>
-        </group>
-        <group ref={cloudRef} rotation={[0, -1.1, 0]}>
-          <mesh>
-            <sphereGeometry args={[earthRadius * 1.012, preset.earthSegments, Math.round(preset.earthSegments / 2) + 4]} />
-            <meshStandardMaterial
-              map={textures.cloudsMap}
-              transparent
-              opacity={0.38}
-              roughness={0.95}
-              metalness={0}
-              depthWrite={false}
-            />
-          </mesh>
+          <primitive object={earthModel} />
         </group>
         <Atmosphere radius={earthRadius} />
       </group>

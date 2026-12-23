@@ -120,8 +120,10 @@ export default function SceneCanvas({
           alpha: false,
           powerPreference: 'default',
           stencil: false,
+          preserveDrawingBuffer: true,
           failIfMajorPerformanceCaveat: false,
         }}
+        style={{ background: '#02040d' }}
         resize={{ scroll: false, debounce: { scroll: 50, resize: 80 } }}
         onCreated={handleCreated}
       >

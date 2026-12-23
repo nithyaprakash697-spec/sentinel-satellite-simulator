@@ -17,21 +17,34 @@ const OVERVIEW_CAM = [0.4, 1.5, 7.6];
 const FOCUS_CAM = [0.3, 0.9, 5.0];
 const LOOK_AT = [0, 0.05, 0.1];
 
-function useSunMap() {
+function useSunModel(targetRadius = 5.6) {
   const sun = useGLTF(publicUrl('assets/models/sun/sun.glb'), false, false);
   return useMemo(() => {
-    let found = null;
-    sun.scene.traverse((o) => {
-      if (found || !o.isMesh) return;
-      const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-      found = mat?.emissiveMap || mat?.map || null;
-      if (found) {
-        found.colorSpace = THREE.SRGBColorSpace;
-        found.needsUpdate = true;
+    const clone = sun.scene.clone(true);
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const s = (targetRadius * 2) / maxDim;
+    const wrapper = new THREE.Group();
+    const inner = new THREE.Group();
+    inner.scale.setScalar(s);
+    clone.position.copy(center).multiplyScalar(-s);
+    clone.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const oldMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const map = oldMat?.emissiveMap || oldMat?.map || null;
+      if (map) {
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.needsUpdate = true;
       }
+      obj.material = new THREE.MeshBasicMaterial({ map, color: '#fff0c4', toneMapped: false });
     });
-    return found;
-  }, [sun]);
+    inner.add(clone);
+    wrapper.add(inner);
+    return wrapper;
+  }, [sun, targetRadius]);
 }
 
 export default function DeepSpaceWorld({
@@ -49,7 +62,7 @@ export default function DeepSpaceWorld({
 }) {
   const focus = cameraMode === 'follow';
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
-  const sunMap = useSunMap();
+  const sunModel = useSunModel(5.6);
   const sunGlow = useMemo(() => makeGlowTexture('rgba(255,238,196,0.95)', 'rgba(255,150,70,0)'), []);
   const earthGlow = useMemo(() => makeGlowTexture('rgba(120,190,255,0.95)', 'rgba(40,90,255,0)'), []);
   const nebulaA = useMemo(() => makeGlowTexture('rgba(128,104,255,0.5)', 'rgba(20,10,60,0)'), []);
@@ -174,12 +187,9 @@ export default function DeepSpaceWorld({
         <spriteMaterial map={nebulaB} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </sprite>
 
-      {/* Distant Sun */}
+      {/* Distant Sun (actual NASA cubemap-cross GLB mesh) */}
       <group position={SUN_POS}>
-        <mesh>
-          <sphereGeometry args={[5.6, 28, 20]} />
-          <meshBasicMaterial map={sunMap} color="#fff0c4" toneMapped={false} />
-        </mesh>
+        <primitive object={sunModel} />
         <sprite scale={[52, 52, 1]}>
           <spriteMaterial map={sunGlow} color="#ffd08a" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </sprite>
