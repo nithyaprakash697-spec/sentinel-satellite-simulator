@@ -81,11 +81,12 @@ export default function EarthWorld({
   onSelect,
   quality = 'MEDIUM',
   autoRotate = true,
-  focus = false,
+  cameraMode = 'earth',
   resetNonce = 0,
   showMarkers = true,
   onReady,
 }) {
+  const focus = cameraMode === 'follow';
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
   const orbit = mission.orbit;
   const earthRadius = orbit.earthSceneRadius ?? 4.55;
@@ -96,9 +97,11 @@ export default function EarthWorld({
   const earthGroup = useRef(null);
   const cloudRef = useRef(null);
   const outerRef = useRef(null);
+  const dirMarkerRef = useRef(null);
   const satPos = useRef(new THREE.Vector3());
   const prevSatPos = useRef(new THREE.Vector3());
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const tmpAhead = useMemo(() => new THREE.Vector3(), []);
   const tmpDelta = useMemo(() => new THREE.Vector3(), []);
 
   const camera = useThree((s) => s.camera);
@@ -130,14 +133,14 @@ export default function EarthWorld({
     if (focus) {
       const outward = satPos.current.clone().normalize();
       a.tgtTo.copy(satPos.current);
-      a.camTo.copy(satPos.current).addScaledVector(outward, 5.0).add(new THREE.Vector3(0, 1.15, 0));
+      a.camTo.copy(satPos.current).addScaledVector(outward, 4.4).add(new THREE.Vector3(0, 1.0, 0));
     } else {
       a.tgtTo.set(0, 0, 0);
-      a.camTo.set(0, 5.1, 19.6);
+      a.camTo.set(0, 4.4, 16.0);
     }
     a.t = 0;
-    a.active = true;
-  }, [focus, resetNonce, controls, camera]);
+    a.active = cameraMode !== 'free' || resetNonce > 0;
+  }, [focus, cameraMode, resetNonce, controls, camera]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -157,6 +160,13 @@ export default function EarthWorld({
       const wobble = Math.min(0.32, pointing / 900);
       outerRef.current.rotation.x = Math.sin(el * 8.3) * wobble * 0.55;
       outerRef.current.rotation.z = Math.sin(el * 11.7 + 0.8) * wobble * 0.7 + Math.min(0.25, pointing / 2600);
+    }
+    // Leading direction chevron/marker showing orbital direction clearly.
+    if (dirMarkerRef.current) {
+      hubbleOrbitPoint(orbit, snapshot.simTimeSec + (orbit.periodSimSec || 5724) * 0.04, tmp);
+      hubbleOrbitPoint(orbit, snapshot.simTimeSec + (orbit.periodSimSec || 5724) * 0.055, tmpAhead);
+      dirMarkerRef.current.position.copy(tmp);
+      dirMarkerRef.current.lookAt(tmpAhead);
     }
     prevSatPos.current.copy(satPos.current);
 
@@ -238,23 +248,31 @@ export default function EarthWorld({
         <Atmosphere radius={earthRadius} />
       </group>
 
-      {/* Planned orbit — cyan ring in the inclined orbital plane */}
+      {/* Planned orbit — crisp cyan ring in the inclined orbital plane */}
       <group rotation={[orbit.sceneInclinationRad ?? 0.46, 0, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[orbit.sceneRadius - 0.026, orbit.sceneRadius + 0.026, 200]} />
-          <meshBasicMaterial color="#5cecff" transparent opacity={0.5} side={THREE.DoubleSide} depthWrite={false} />
+          <ringGeometry args={[orbit.sceneRadius - 0.045, orbit.sceneRadius + 0.045, 220]} />
+          <meshBasicMaterial color="#5cecff" transparent opacity={0.78} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[orbit.sceneRadius - 0.11, orbit.sceneRadius + 0.11, 200]} />
-          <meshBasicMaterial color="#5cecff" transparent opacity={0.075} side={THREE.DoubleSide} depthWrite={false} />
+          <ringGeometry args={[orbit.sceneRadius - 0.16, orbit.sceneRadius + 0.16, 220]} />
+          <meshBasicMaterial color="#5cecff" transparent opacity={0.14} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
         {/* Red actual track only if a real simulated orbital deviation exists */}
         {orbitDeviation > 0.05 && (
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[orbit.sceneRadius - 0.05, orbit.sceneRadius + 0.05, 200]} />
+            <ringGeometry args={[orbit.sceneRadius - 0.06, orbit.sceneRadius + 0.06, 220]} />
             <meshBasicMaterial color="#ff5566" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
         )}
+      </group>
+
+      {/* Leading orbital direction indicator */}
+      <group ref={dirMarkerRef}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.14, 0.38, 12]} />
+          <meshBasicMaterial color="#5cecff" transparent opacity={0.95} toneMapped={false} />
+        </mesh>
       </group>
 
       {/* Downlink beam (evidence of comm state, purely illustrative) */}
@@ -290,15 +308,15 @@ export default function EarthWorld({
 
       <OrbitControls
         makeDefault
-        enablePan={false}
+        enablePan
         enableDamping
         dampingFactor={0.08}
         rotateSpeed={0.55}
-        zoomSpeed={0.7}
-        minDistance={5}
+        zoomSpeed={0.75}
+        minDistance={4.2}
         maxDistance={34}
-        autoRotate={autoRotate && !focus}
-        autoRotateSpeed={0.32}
+        autoRotate={autoRotate && cameraMode === 'earth'}
+        autoRotateSpeed={0.28}
       />
     </>
   );

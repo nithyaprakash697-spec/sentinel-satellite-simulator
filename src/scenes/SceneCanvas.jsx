@@ -63,7 +63,7 @@ export default function SceneCanvas({
   onSelect,
   quality = 'MEDIUM',
   autoRotate = true,
-  focus = false,
+  cameraMode = 'earth',
   resetNonce = 0,
   showMarkers = true,
   onReady,
@@ -87,8 +87,8 @@ export default function SceneCanvas({
         dpr={preset.dpr}
         camera={
           isEarth
-            ? { fov: 42, position: [0, 5.1, 19.6], near: 0.1, far: 420 }
-            : { fov: 40, position: [0.6, 1.9, 9.6], near: 0.05, far: 520 }
+            ? { fov: 42, position: [0, 4.4, 16.0], near: 0.1, far: 420 }
+            : { fov: 40, position: [0.4, 1.5, 7.6], near: 0.05, far: 520 }
         }
         gl={{
           antialias: quality !== 'LOW',
@@ -112,7 +112,7 @@ export default function SceneCanvas({
               onSelect={onSelect}
               quality={quality}
               autoRotate={autoRotate}
-              focus={focus}
+              cameraMode={cameraMode}
               resetNonce={resetNonce}
               showMarkers={showMarkers}
               onReady={onReady}
@@ -126,7 +126,7 @@ export default function SceneCanvas({
               onSelect={onSelect}
               quality={quality}
               autoRotate={autoRotate}
-              focus={focus}
+              cameraMode={cameraMode}
               resetNonce={resetNonce}
               showMarkers={showMarkers}
               onReady={onReady}

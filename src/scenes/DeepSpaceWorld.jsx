@@ -13,8 +13,8 @@ import SpacecraftModel from './SpacecraftModel.jsx';
 
 const SUN_POS = [48, 22, -95];
 const EARTH_POS = [-36, -16, -78];
-const OVERVIEW_CAM = [0.6, 1.9, 9.6];
-const FOCUS_CAM = [0.35, 1.05, 5.6];
+const OVERVIEW_CAM = [0.4, 1.5, 7.6];
+const FOCUS_CAM = [0.3, 0.9, 5.0];
 const LOOK_AT = [0, 0.05, 0.1];
 
 function useSunMap() {
@@ -38,11 +38,12 @@ export default function DeepSpaceWorld({
   onSelect,
   quality = 'MEDIUM',
   autoRotate = true,
-  focus = false,
+  cameraMode = 'earth',
   resetNonce = 0,
   showMarkers = true,
   onReady,
 }) {
+  const focus = cameraMode === 'follow';
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
   const sunMap = useSunMap();
   const sunGlow = useMemo(() => makeGlowTexture('rgba(255,238,196,0.95)', 'rgba(255,150,70,0)'), []);
@@ -95,8 +96,8 @@ export default function DeepSpaceWorld({
     a.camTo.set(cam[0], cam[1], cam[2]);
     a.tgtTo.set(LOOK_AT[0], LOOK_AT[1], LOOK_AT[2]);
     a.t = 0;
-    a.active = true;
-  }, [focus, resetNonce, controls, camera]);
+    a.active = cameraMode !== 'free' || resetNonce > 0;
+  }, [focus, cameraMode, resetNonce, controls, camera]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -245,15 +246,15 @@ export default function DeepSpaceWorld({
 
       <OrbitControls
         makeDefault
-        enablePan={false}
+        enablePan
         enableDamping
         dampingFactor={0.08}
         rotateSpeed={0.5}
-        zoomSpeed={0.65}
-        minDistance={3.4}
+        zoomSpeed={0.7}
+        minDistance={3.0}
         maxDistance={17}
-        autoRotate={autoRotate && !focus}
-        autoRotateSpeed={0.28}
+        autoRotate={autoRotate && cameraMode === 'earth'}
+        autoRotateSpeed={0.25}
       />
     </>
   );

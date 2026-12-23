@@ -21,38 +21,33 @@ export default function TopBar({
   return (
     <header className="topbar">
       <div className="topbar__left">
-        <button type="button" className="btn btn-ghost btn-sm topbar__back" onClick={onExit} title="Back to mission selection">
-          <Icon name="arrowLeft" size={15} />
-          Missions
-        </button>
         <div className="topbar__brand">
           <span className="brand__mark brand__mark--sm">
             <Icon name="satellite" size={16} />
           </span>
           <strong>SENTINEL</strong>
         </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm topbar__back"
+          onClick={onExit}
+          title="Back to Missions"
+        >
+          <Icon name="arrowLeft" size={14} />
+          <span>Missions</span>
+        </button>
         <div className="topbar__mission">
-          <span className="eyebrow">{mission.scenario}</span>
-          <div className="topbar__mission-title">
-            <Icon name={isEarth ? 'globe' : 'orbit'} size={15} />
-            <strong>{mission.name}</strong>
-            <span className="topbar__craft">· {mission.spacecraft}</span>
-          </div>
+          <Icon name={isEarth ? 'globe' : 'orbit'} size={15} />
+          <strong>{mission.name}</strong>
+          <span className="topbar__craft">{mission.spacecraft}</span>
         </div>
       </div>
 
       <div className="topbar__status">
-        <ModeBadge mode={snapshot.mode} size="lg" reason={snapshot.modeReason} />
-        <div className="clock" title="Simulated mission clock. Time is accelerated for real-time legibility.">
-          <span className="clock__label">SIM TIME</span>
+        <ModeBadge mode={snapshot.mode} size="md" reason={snapshot.modeReason} />
+        <div className="clock" title="Simulated mission clock (accelerated for real-time visibility).">
           <span className="clock__value">T+ {snapshot.simTime}</span>
-          <span className="clock__tick">tick {snapshot.tick}</span>
         </div>
-        {paused && (
-          <span className="paused-pill">
-            <Icon name="pause" size={12} /> PAUSED
-          </span>
-        )}
       </div>
 
       <div className="topbar__controls">
@@ -63,7 +58,7 @@ export default function TopBar({
           title={paused ? 'Resume simulation (Space)' : 'Pause simulation (Space)'}
         >
           <Icon name={paused ? 'play' : 'pause'} size={14} />
-          {paused ? 'Run' : 'Pause'}
+          <span>{paused ? 'Resume' : 'Pause'}</span>
         </button>
         <div className="segmented" role="group" aria-label="Simulation speed">
           {SPEEDS.map((s) => (
@@ -72,14 +67,13 @@ export default function TopBar({
               type="button"
               className={`segmented__btn ${speed === s ? 'is-active' : ''}`}
               onClick={() => onSpeedChange(s)}
-              title={`${s}× speed — 60 simulated seconds per tick`}
+              title={`${s}× simulation speed`}
             >
               {s}×
             </button>
           ))}
         </div>
-        <label className="quality-select" title="Render quality. Lower presets reduce GPU load on integrated graphics.">
-          <span>GFX</span>
+        <label className="quality-select" title="Render quality">
           <select value={quality} onChange={(e) => onQualityChange(e.target.value)} aria-label="Render quality">
             {QUALITIES.map((q) => (
               <option key={q} value={q}>
@@ -88,9 +82,9 @@ export default function TopBar({
             ))}
           </select>
         </label>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onReset} title="Reset the simulation to nominal baseline">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onReset} title="Reset mission to nominal baseline">
           <Icon name="reset" size={14} />
-          Reset
+          <span>Reset</span>
         </button>
       </div>
     </header>

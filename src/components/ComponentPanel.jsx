@@ -4,8 +4,8 @@ import { HealthBar, StatusPill, componentHealthPct, statusLabel } from './ui.jsx
 
 const SUBSYSTEM_ORDER = ['EPS', 'ADCS', 'COMM', 'OBC', 'THERMAL', 'PROPULSION', 'PAYLOAD', 'STRUCTURE'];
 
-export default function ComponentPanel({ components, subsystems, snapshot, selectedId, onSelect }) {
-  const [collapsed, setCollapsed] = useState(() => new Set());
+export default function ComponentPanel({ open, onClose, components, subsystems, snapshot, selectedId, onSelect }) {
+  const [expanded, setExpanded] = useState(() => new Set(['EPS', 'ADCS']));
   const [filter, setFilter] = useState('all');
 
   const grouped = useMemo(() => {
@@ -32,125 +32,132 @@ export default function ComponentPanel({ components, subsystems, snapshot, selec
   }, [snapshot.faults]);
 
   const toggle = (id) =>
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
 
+  const handleSelect = (id) => {
+    onSelect(id);
+    onClose?.();
+  };
+
+  if (!open) return null;
+
   const activeFaultCount = snapshot.faults.filter((f) => f.activeNow).length;
 
   return (
-    <aside className="side-panel side-panel--left" aria-label="Subsystems and components">
-      <div className="side-panel__head">
-        <div>
-          <p className="eyebrow">SPACECRAFT MODEL</p>
-          <h2>Subsystems &amp; components</h2>
-        </div>
-        <span className="count-badge" title="Components in this mission's registry">
-          {components.length}
-        </span>
-      </div>
-
-      <div className="panel-toolbar">
-        <div className="mini-tabs" role="tablist" aria-label="Filter components">
-          <button type="button" className={`mini-tab ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>
-            All
-          </button>
-          <button
-            type="button"
-            className={`mini-tab ${filter === 'flagged' ? 'is-active' : ''}`}
-            onClick={() => setFilter('flagged')}
-          >
-            Flagged {activeFaultCount > 0 ? `(${activeFaultCount})` : ''}
+    <div className="systems-drawer-backdrop" onClick={onClose} role="presentation">
+      <aside
+        className="systems-drawer"
+        aria-label="Spacecraft systems and components"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="systems-drawer__head">
+          <div>
+            <h2>Systems</h2>
+            <p className="systems-drawer__sub">{components.length} components across {grouped.length} subsystems</p>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close systems drawer">
+            <Icon name="close" size={16} />
           </button>
         </div>
-        <span className="panel-hint">
-          <Icon name="mouse" size={12} /> pick a component to inspect
-        </span>
-      </div>
 
-      <div className="component-scroll">
-        {grouped.map((group) => {
-          const isCollapsed = collapsed.has(group.id);
-          const sStatus = subStatus[group.id] || 'normal';
-          const items = group.items.filter((comp) => {
-            if (filter !== 'flagged') return true;
-            const st = snapshot.componentHealth[comp.id]?.status || 'normal';
-            return st !== 'normal';
-          });
-          if (items.length === 0) return null;
-          return (
-            <section key={group.id} className={`subsystem-group subsystem-group--${group.id.toLowerCase()}`}>
-              <button
-                type="button"
-                className="subsystem-head"
-                onClick={() => toggle(group.id)}
-                aria-expanded={!isCollapsed}
-              >
-                <span className="subsystem-head__swatch" style={{ background: group.meta.color }} />
-                <span className="subsystem-head__name">
-                  <strong>{group.meta.name}</strong>
-                  <small>{group.items.length} component{group.items.length === 1 ? '' : 's'}</small>
-                </span>
-                <StatusPill status={sStatus} />
-                <Icon name={isCollapsed ? 'chevronRight' : 'chevronDown'} size={14} />
-              </button>
+        <div className="panel-toolbar">
+          <div className="mini-tabs" role="tablist" aria-label="Filter components">
+            <button type="button" className={`mini-tab ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>
+              All
+            </button>
+            <button
+              type="button"
+              className={`mini-tab ${filter === 'flagged' ? 'is-active' : ''}`}
+              onClick={() => setFilter('flagged')}
+            >
+              Flagged {activeFaultCount > 0 ? `(${activeFaultCount})` : ''}
+            </button>
+          </div>
+        </div>
 
-              {!isCollapsed && (
-                <ul className="component-list">
-                  {items.map((comp) => {
-                    const info = snapshot.componentHealth[comp.id] || { status: 'normal' };
-                    const compFaults = faultsByComp.get(comp.id) || [];
-                    const active = compFaults.filter((f) => f.activeNow);
-                    const pct = componentHealthPct(info, compFaults);
-                    const selected = selectedId === comp.id;
-                    return (
-                      <li key={comp.id}>
-                        <button
-                          type="button"
-                          className={`component-row component-row--${info.status} ${selected ? 'is-selected' : ''}`}
-                          onClick={() => onSelect(comp.id)}
-                          title={`${comp.name} — ${statusLabel(info.status)}`}
-                        >
-                          <span className="component-row__top">
-                            <span className="component-row__id">
-                              <i className={`status-dot status-dot--${info.status}`} />
-                              <strong>{comp.shortName}</strong>
+        <div className="component-scroll">
+          {grouped.map((group) => {
+            const isExpanded = expanded.has(group.id) || filter === 'flagged';
+            const sStatus = subStatus[group.id] || 'normal';
+            const items = group.items.filter((comp) => {
+              if (filter !== 'flagged') return true;
+              const st = snapshot.componentHealth[comp.id]?.status || 'normal';
+              return st !== 'normal';
+            });
+            if (items.length === 0) return null;
+            return (
+              <section key={group.id} className={`subsystem-group subsystem-group--${group.id.toLowerCase()}`}>
+                <button
+                  type="button"
+                  className="subsystem-head"
+                  onClick={() => toggle(group.id)}
+                  aria-expanded={isExpanded}
+                >
+                  <span className="subsystem-head__swatch" style={{ background: group.meta.color }} />
+                  <span className="subsystem-head__name">
+                    <strong>{group.meta.name}</strong>
+                    <small>{group.items.length} component{group.items.length === 1 ? '' : 's'}</small>
+                  </span>
+                  <StatusPill status={sStatus} />
+                  <Icon name={isExpanded ? 'chevronDown' : 'chevronRight'} size={14} />
+                </button>
+
+                {isExpanded && (
+                  <ul className="component-list">
+                    {items.map((comp) => {
+                      const info = snapshot.componentHealth[comp.id] || { status: 'normal' };
+                      const compFaults = faultsByComp.get(comp.id) || [];
+                      const active = compFaults.filter((f) => f.activeNow);
+                      const pct = componentHealthPct(info, compFaults);
+                      const selected = selectedId === comp.id;
+                      return (
+                        <li key={comp.id}>
+                          <button
+                            type="button"
+                            className={`component-row component-row--${info.status} ${selected ? 'is-selected' : ''}`}
+                            onClick={() => handleSelect(comp.id)}
+                          >
+                            <span className="component-row__top">
+                              <span className="component-row__id">
+                                <i className={`status-dot status-dot--${info.status}`} />
+                                <strong>{comp.name}</strong>
+                              </span>
+                              <span className="component-row__state">{statusLabel(info.status)}</span>
                             </span>
-                            <span className="component-row__state">{statusLabel(info.status)}</span>
-                          </span>
-                          <span className="component-row__name">{comp.name}</span>
-                          <span className="component-row__meta">
-                            <HealthBar value={pct} />
-                            <span className="component-row__pct">{pct}%</span>
-                          </span>
-                          {active.length > 0 && (
-                            <span className="component-row__fault">
-                              <Icon name="zap" size={11} />
-                              {active.map((f) => f.label).join(' · ')}
-                              {active[0].mitigationPct > 0 ? ` · ${active[0].mitigationPct}% mitigated` : ''}
+                            <span className="component-row__meta">
+                              <HealthBar value={pct} />
+                              <span className="component-row__pct">{pct}%</span>
                             </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                            {active.length > 0 && (
+                              <span className="component-row__fault">
+                                <Icon name="zap" size={11} />
+                                {active.map((f) => f.label).join(' · ')}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
 
-      <footer className="panel-legend">
-        <span><i className="status-dot status-dot--normal" /> nominal</span>
-        <span><i className="status-dot status-dot--affected" /> affected</span>
-        <span><i className="status-dot status-dot--degraded" /> degraded</span>
-        <span><i className="status-dot status-dot--faulted" /> faulted</span>
-        <span><i className="status-dot status-dot--protected" /> protected</span>
-      </footer>
-    </aside>
+        <footer className="panel-legend">
+          <span><i className="status-dot status-dot--normal" /> Nominal</span>
+          <span><i className="status-dot status-dot--affected" /> Affected</span>
+          <span><i className="status-dot status-dot--degraded" /> Degraded</span>
+          <span><i className="status-dot status-dot--faulted" /> Faulted</span>
+          <span><i className="status-dot status-dot--protected" /> Protected</span>
+        </footer>
+      </aside>
+    </div>
   );
 }

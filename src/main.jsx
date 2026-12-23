@@ -5,5 +5,6 @@ import './styles/index.css';
 import './styles/landing.css';
 import './styles/mission.css';
 import './styles/scene.css';
+import './styles/redesign.css';
 
 createRoot(document.getElementById('root')).render(<App />);

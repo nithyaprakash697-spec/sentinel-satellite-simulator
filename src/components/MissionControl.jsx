@@ -29,7 +29,14 @@ function defaultPlotSelection(mission, profile) {
 
 export default function MissionControl({ mission, bundle, rfBundle, staticData, sessionId, prefs, onPrefs, onExit, onSession }) {
   const controller = useMemo(
-    () => new AutonomousController({ bundle, rfBundle, seed: 20261224, verifyTicks: 8 }),
+    () =>
+      new AutonomousController({
+        bundle,
+        rfBundle,
+        seed: 20261224,
+        verifyTicks: 8,
+        autoPipeline: false,
+      }),
     [bundle, rfBundle],
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -44,11 +51,12 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
 
   const [paused, setPaused] = useState(false);
   const [selectedId, setSelectedId] = useState(() => components[0]?.id || null);
+  const [systemsOpen, setSystemsOpen] = useState(false);
+  const [mobileConsoleOpen, setMobileConsoleOpen] = useState(false);
   const [plotSelection, setPlotSelection] = useState(() => defaultPlotSelection(mission, bundle.profile));
 
   const speed = prefs.speed || 1;
   const quality = prefs.quality || 'MEDIUM';
-  const autoRotate = prefs.autoRotate !== false;
 
   const speedRef = useRef(speed);
   const pausedRef = useRef(paused);
@@ -57,7 +65,6 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
 
   const selectedComp = components.find((c) => c.id === selectedId) || components[0];
 
-  // Fixed-step simulation clock driven by requestAnimationFrame.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -80,29 +87,29 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
     return () => cancelAnimationFrame(raf);
   }, [controller, tickMs]);
 
-  // Pause automatically when a hard mission loss stops the simulation.
   useEffect(() => {
     if (snapshot.missionLoss) setPaused(true);
   }, [snapshot.missionLoss]);
 
-  // Free GPU/model cache when leaving mission control so only the active
-  // mission's models are ever held in memory.
   useEffect(
     () => () => {
       for (const key of MODEL_CACHE_KEYS) {
         try {
           useGLTF.clear(publicUrl(key));
         } catch {
-          /* cache entry may not exist for the inactive mission */
+          /* cache entry may not exist */
         }
       }
     },
     [],
   );
 
-  // Space toggles pause unless the user is typing in a form control.
   useEffect(() => {
     const onKey = (e) => {
+      if (e.code === 'Escape' && systemsOpen) {
+        setSystemsOpen(false);
+        return;
+      }
       if (e.code !== 'Space') return;
       const tag = (e.target?.tagName || '').toLowerCase();
       if (['input', 'select', 'textarea', 'button', 'a'].includes(tag) || e.target?.isContentEditable) return;
@@ -111,10 +118,8 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [systemsOpen]);
 
-  // Persist a compact session summary to App/localStorage (throttled: on key
-  // changes and at most every 3 s while the clock runs, plus on exit).
   const summaryRef = useRef(null);
   summaryRef.current = {
     id: sessionId,
@@ -145,7 +150,6 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
   );
 
   const handleTogglePause = useCallback(() => setPaused((p) => !p), []);
-
   const handleReset = useCallback(() => {
     controller.reset();
     setPaused(false);
@@ -156,12 +160,19 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
       try {
         controller.injectFault(form);
       } catch (err) {
-        // Surface harness errors in the console; valid UI selections never hit this.
         console.error('Fault injection failed', err);
       }
     },
     [controller],
   );
+
+  const handleRunReconfig = useCallback(() => {
+    controller.runReconfigurationAnalysis();
+  }, [controller]);
+
+  const handleImplementReconfig = useCallback(() => {
+    controller.implementSelectedReconfiguration();
+  }, [controller]);
 
   const handleTogglePlot = useCallback((id) => {
     setPlotSelection((prev) => {
@@ -173,7 +184,6 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
 
   const handleQuality = useCallback((q) => onPrefs({ quality: q }), [onPrefs]);
   const handleSpeed = useCallback((s) => onPrefs({ speed: s }), [onPrefs]);
-  const handleAutoRotate = useCallback((v) => onPrefs({ autoRotate: v }), [onPrefs]);
 
   if (!selectedComp) {
     return (
@@ -181,7 +191,7 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
         <Icon name="alert" size={24} />
         <h2>No component registry found for {mission.spacecraft}.</h2>
         <button type="button" className="btn btn-primary" onClick={onExit}>
-          Back to mission selection
+          Back to Missions
         </button>
       </div>
     );
@@ -202,15 +212,7 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
         onExit={onExit}
       />
 
-      <div className="mission-grid">
-        <ComponentPanel
-          components={components}
-          subsystems={subsystems}
-          snapshot={snapshot}
-          selectedId={selectedComp.id}
-          onSelect={setSelectedId}
-        />
-
+      <div className="mission-grid mission-grid--redesign">
         <main className="mission-center">
           <SceneStage
             mission={mission}
@@ -219,9 +221,9 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
             selectedId={selectedComp.id}
             onSelect={setSelectedId}
             quality={quality}
-            autoRotate={autoRotate}
-            onAutoRotateChange={handleAutoRotate}
             onReset={handleReset}
+            onOpenSystems={() => setSystemsOpen((v) => !v)}
+            systemsOpen={systemsOpen}
           />
           <BottomDock
             mission={mission}
@@ -244,8 +246,31 @@ export default function MissionControl({ mission, bundle, rfBundle, staticData, 
           selectedId={selectedComp.id}
           onSelect={setSelectedId}
           onInject={handleInject}
+          onRunReconfig={handleRunReconfig}
+          onImplementReconfig={handleImplementReconfig}
+          mobileOpen={mobileConsoleOpen}
+          onMobileClose={() => setMobileConsoleOpen(false)}
         />
+
+        <button
+          type="button"
+          className="mobile-console-fab"
+          onClick={() => setMobileConsoleOpen(true)}
+        >
+          <Icon name="wrench" size={16} />
+          <span>Mission Console</span>
+        </button>
       </div>
+
+      <ComponentPanel
+        open={systemsOpen}
+        onClose={() => setSystemsOpen(false)}
+        components={components}
+        subsystems={subsystems}
+        snapshot={snapshot}
+        selectedId={selectedComp.id}
+        onSelect={setSelectedId}
+      />
     </div>
   );
 }

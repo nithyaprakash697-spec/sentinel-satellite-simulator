@@ -121,7 +121,7 @@ export function formatMetricValue(key, value) {
  * and maintains immutable-style UI snapshots for React.
  */
 export class AutonomousController {
-  constructor({ bundle, rfBundle, seed = 20261224, verifyTicks = 8, historyMax = 150 }) {
+  constructor({ bundle, rfBundle, seed = 20261224, verifyTicks = 8, historyMax = 150, autoPipeline = true }) {
     this.bundle = bundle;
     this.mission = bundle.mission;
     this.profile = bundle.profile;
@@ -135,6 +135,7 @@ export class AutonomousController {
     this.windowSize = this.profile.rollingWindow?.size || 12;
     this.verifyTicks = verifyTicks;
     this.historyMax = historyMax;
+    this.autoPipeline = autoPipeline;
     this.seed = seed;
 
     this.engine = new SimulationEngine({
@@ -310,15 +311,20 @@ export class AutonomousController {
     }
 
     let verificationCompleted = false;
-    if (this.activePipeline && this.engine.tickCount >= this.activePipeline.verifyDueTick) {
+    if (
+      this.activePipeline &&
+      this.activePipeline.phase === 'verifying' &&
+      this.activePipeline.verifyDueTick !== null &&
+      this.engine.tickCount >= this.activePipeline.verifyDueTick
+    ) {
       this._completeVerification(this.activePipeline);
       verificationCompleted = true;
     }
 
     const activeNow = this.engine.effectiveFaults.filter((f) => f.activeNow && f.magnitude > 0.0005);
     const unhandled = activeNow.filter((f) => !this.handledFaultIds.has(f.fault.id));
-    if (unhandled.length > 0) {
-      this._runPipeline(unhandled);
+    if (this.autoPipeline && unhandled.length > 0) {
+      this._runPipeline(unhandled, { applyNow: true });
     } else if (!verificationCompleted && !this.activePipeline && activeNow.length === 0 && this.pendingBefore) {
       // A delayed fault that was not yet effective when injected, or was removed.
       // pendingBefore is kept until a pipeline actually starts.
@@ -328,7 +334,45 @@ export class AutonomousController {
     return this.snapshot;
   }
 
-  _runPipeline(unhandled) {
+  /**
+   * Manual step 1: run DETECT → CLASSIFY → PROPAGATE → GENERATE → SAFETY
+   * EVALUATION → SELECT and pause before actuating the spacecraft so the user
+   * can review feasible and rejected candidates.
+   */
+  runReconfigurationAnalysis() {
+    if (this.engine.missionLoss) return this.snapshot;
+    const activeNow = this.engine.effectiveFaults.filter((f) => f.activeNow && f.magnitude > 0.0005);
+    if (activeNow.length === 0) {
+      const pending = this.engine.effectiveFaults.length > 0;
+      if (!pending) return this.snapshot;
+      this.engine.step();
+      this._recordTick();
+      this._refreshAnalysis();
+    }
+    const effective = this.engine.effectiveFaults.filter((f) => f.activeNow && f.magnitude > 0.0005);
+    if (effective.length === 0) {
+      this._publish(true);
+      return this.snapshot;
+    }
+    const unhandled = effective.filter((f) => !this.handledFaultIds.has(f.fault.id));
+    this._runPipeline(unhandled.length ? unhandled : effective, { applyNow: false });
+    this._publish(true);
+    return this.snapshot;
+  }
+
+  /**
+   * Manual step 2: apply the selected candidate from the awaiting pipeline and
+   * begin the post-reconfiguration VERIFY observation window.
+   */
+  implementSelectedReconfiguration() {
+    const pipeline = this.activePipeline;
+    if (!pipeline || pipeline.phase !== 'awaiting_implementation') return this.snapshot;
+    this._applyPipelineImplementation(pipeline);
+    this._publish(true);
+    return this.snapshot;
+  }
+
+  _runPipeline(unhandled, { applyNow = true } = {}) {
     const engine = this.engine;
     if (this.activePipeline && this.activePipeline.phase === 'verifying') {
       this._completeVerification(this.activePipeline, {
@@ -563,9 +607,41 @@ export class AutonomousController {
       });
     }
 
-    // ── 07 IMPLEMENT ─────────────────────────────────────────────────────────
+    // ── 07 IMPLEMENT / 08 VERIFY ─────────────────────────────────────────────
     this._log('select', `${pipeline.id} ${pipeline.stages.find((s) => s.id === 'SELECT').detail}`);
     pipeline.afterFault = this._metricSnapshot('after-fault');
+    this._registerPipeline(pipeline, activeNow);
+
+    if (applyNow) {
+      this._applyPipelineImplementation(pipeline);
+    } else {
+      pipeline.phase = 'awaiting_implementation';
+      pipeline.status = 'awaiting_implementation';
+      pipeline.verifyDueTick = null;
+      setStage('IMPLEMENT', {
+        status: 'pending',
+        detail: selected && !selected.isHold
+          ? `Ready to implement “${selected.label}”. Review candidates and click Implement Reconfiguration.`
+          : 'Review candidate evaluation before continuing to verification.',
+        data: { applied: false, awaiting: true },
+      });
+      setStage('VERIFY', {
+        status: 'pending',
+        detail: 'Waiting for reconfiguration implementation.',
+        data: null,
+      });
+    }
+  }
+
+  _applyPipelineImplementation(pipeline) {
+    const engine = this.engine;
+    const selected = pipeline.selected;
+    const setStage = (id, patch) => {
+      const stage = pipeline.stages.find((s) => s.id === id);
+      Object.assign(stage, { tick: engine.tickCount }, patch);
+      return stage;
+    };
+
     if (selected && !selected.isHold) {
       engine.applyReconfiguration(selected);
       pipeline.implemented = true;
@@ -613,6 +689,8 @@ export class AutonomousController {
 
     // ── 08 VERIFY (deferred) ─────────────────────────────────────────────────
     this._log('implement', `${pipeline.id} ${pipeline.stages.find((s) => s.id === 'IMPLEMENT').detail}`);
+    pipeline.phase = 'verifying';
+    pipeline.status = 'verifying';
     pipeline.verifyDueTick = engine.tickCount + this.verifyTicks;
     setStage('VERIFY', {
       status: 'active',
@@ -621,8 +699,6 @@ export class AutonomousController {
         `before comparing before-fault (#${pipeline.beforeFault.tick}), after-fault (#${pipeline.afterFault.tick}) and post-reconfiguration telemetry.`,
       data: { awaitTicks: this.verifyTicks, dueTick: pipeline.verifyDueTick },
     });
-
-    this._registerPipeline(pipeline, activeNow);
   }
 
   _registerPipeline(pipeline, activeNow) {

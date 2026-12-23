@@ -2,7 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Chip } from './ui.jsx';
 
-export default function FaultInjectionForm({ components, subsystems, selectedId, onSelect, scenarios, onInject, disabled }) {
+export default function FaultInjectionForm({
+  components,
+  subsystems,
+  selectedId,
+  onSelect,
+  scenarios,
+  onInject,
+  disabled,
+}) {
   const [subsystem, setSubsystem] = useState(null);
   const [componentId, setComponentId] = useState(null);
   const [faultType, setFaultType] = useState('');
@@ -16,7 +24,6 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
     return seen;
   }, [components]);
 
-  // Keep the form in sync with the component selected in the list / 3D scene.
   useEffect(() => {
     if (!selectedId) return;
     const comp = components.find((c) => c.id === selectedId);
@@ -24,7 +31,6 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
     setSubsystem(comp.subsystem);
     setComponentId(comp.id);
     setFaultType(comp.faults?.[0]?.type || '');
-    setLastInjected(null);
   }, [selectedId, components]);
 
   const subsystemComponents = useMemo(
@@ -57,25 +63,21 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
   const submit = (e) => {
     e.preventDefault();
     if (!component || !selectedFault || disabled) return;
-    const payload = { componentId: component.id, faultType: selectedFault.type, severity, trigger };
-    onInject(payload);
+    onInject({ componentId: component.id, faultType: selectedFault.type, severity, trigger });
     setLastInjected({
       label: selectedFault.label,
       component: component.shortName,
       severity,
-      trigger,
     });
   };
 
   const severities = scenarios?.severities || [];
   const triggers = scenarios?.triggers || [];
-  const activeSeverity = severities.find((s) => s.id === severity);
-  const activeTrigger = triggers.find((t) => t.id === trigger);
 
   return (
     <form className="injection-form" onSubmit={submit}>
       <div className="form-row">
-        <label htmlFor="inj-subsystem">1 · Subsystem</label>
+        <label htmlFor="inj-subsystem">Subsystem</label>
         <select
           id="inj-subsystem"
           value={subsystem || ''}
@@ -84,14 +86,14 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
         >
           {subsystemIds.map((id) => (
             <option key={id} value={id}>
-              {subsystems?.[id]?.name || id} ({id})
+              {subsystems?.[id]?.name || id}
             </option>
           ))}
         </select>
       </div>
 
       <div className="form-row">
-        <label htmlFor="inj-component">2 · Component</label>
+        <label htmlFor="inj-component">Component</label>
         <select
           id="inj-component"
           value={component?.id || ''}
@@ -100,14 +102,14 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
         >
           {subsystemComponents.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.shortName})
+              {c.name}
             </option>
           ))}
         </select>
       </div>
 
       <div className="form-row">
-        <label htmlFor="inj-fault">3 · Fault type</label>
+        <label htmlFor="inj-fault">Fault Type</label>
         <select
           id="inj-fault"
           value={selectedFault?.type || ''}
@@ -119,68 +121,66 @@ export default function FaultInjectionForm({ components, subsystems, selectedId,
         >
           {faults.map((f) => (
             <option key={f.type} value={f.type}>
-              {f.label} — {f.type.replace(/_/g, ' ')}
+              {f.label}
             </option>
           ))}
         </select>
       </div>
 
-      <div className="form-row">
-        <label htmlFor="inj-severity">4 · Severity</label>
-        <select
-          id="inj-severity"
-          value={severity}
-          onChange={(e) => {
-            setSeverity(e.target.value);
-            setLastInjected(null);
-          }}
-          disabled={disabled}
-        >
-          {severities.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label} · ×{s.scale} impact
-            </option>
-          ))}
-        </select>
-        {activeSeverity && <p className="form-hint">{activeSeverity.description}</p>}
+      <div className="form-row-split">
+        <div className="form-row">
+          <label htmlFor="inj-severity">Severity</label>
+          <select
+            id="inj-severity"
+            value={severity}
+            onChange={(e) => {
+              setSeverity(e.target.value);
+              setLastInjected(null);
+            }}
+            disabled={disabled}
+          >
+            {severities.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-row">
+          <label htmlFor="inj-trigger">Trigger Timing</label>
+          <select
+            id="inj-trigger"
+            value={trigger}
+            onChange={(e) => {
+              setTrigger(e.target.value);
+              setLastInjected(null);
+            }}
+            disabled={disabled}
+          >
+            {triggers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div className="form-row">
-        <label htmlFor="inj-trigger">5 · Trigger</label>
-        <select
-          id="inj-trigger"
-          value={trigger}
-          onChange={(e) => {
-            setTrigger(e.target.value);
-            setLastInjected(null);
-          }}
-          disabled={disabled}
-        >
-          {triggers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        {activeTrigger && <p className="form-hint">{activeTrigger.description}</p>}
-      </div>
-
-      <button type="submit" className="btn btn-danger btn-block" disabled={disabled || !component || !selectedFault}>
+      <button
+        type="submit"
+        className="btn btn-danger btn-block mc-action-btn"
+        disabled={disabled || !component || !selectedFault}
+      >
         <Icon name="zap" size={16} />
-        {disabled ? 'Simulation halted' : 'Inject fault'}
+        <span>{disabled ? 'Simulation Halted' : 'Inject Fault'}</span>
       </button>
-
-      <p className="form-note">
-        Injects one persistent fault record into the live simulated spacecraft. Effects begin on the next tick, when
-        SENTINEL runs DETECT → … → VERIFY.
-      </p>
 
       {lastInjected && (
         <div className="injection-ack">
           <Chip tone="red" icon="zap">Injected</Chip>
           <span>
-            {lastInjected.component} — {lastInjected.label} · {lastInjected.severity} · {lastInjected.trigger}. Advance the
-            clock to see detection and response.
+            {lastInjected.component}: {lastInjected.label} ({lastInjected.severity}). Scroll down to run SENTINEL reconfiguration.
           </span>
         </div>
       )}
