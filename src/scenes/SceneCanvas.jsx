@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { publicUrl } from '../data/publicUrl.js';
@@ -8,6 +8,11 @@ import { QUALITY_PRESETS } from './paths.js';
 // when flying the Voyager mission, and vice versa.
 const EarthWorld = lazy(() => import('./EarthWorld.jsx'));
 const DeepSpaceWorld = lazy(() => import('./DeepSpaceWorld.jsx'));
+
+const EARTH_CAMERA = { fov: 42, position: [0, 4.4, 16.5], near: 0.3, far: 260 };
+const DEEP_CAMERA = { fov: 40, position: [0.4, 1.5, 7.6], near: 0.2, far: 300 };
+const CANVAS_STYLE = { background: '#02040d' };
+const RESIZE_OPTS = { scroll: false, debounce: { scroll: 50, resize: 100 } };
 
 export function webglAvailable() {
   try {
@@ -72,12 +77,27 @@ export default function SceneCanvas({
   const isEarth = mission.id === 'earth-orbit';
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
   const [contextLost, setContextLost] = useState(false);
+  const cleanupRef = useRef(null);
+
+  const glConfig = useMemo(
+    () => ({
+      antialias: quality === 'HIGH',
+      alpha: false,
+      powerPreference: 'low-power',
+      stencil: false,
+      depth: true,
+      preserveDrawingBuffer: false,
+      failIfMajorPerformanceCaveat: false,
+    }),
+    [quality],
+  );
 
   const handleCreated = useCallback(({ gl }) => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.05;
     gl.outputColorSpace = THREE.SRGBColorSpace;
 
+    if (cleanupRef.current) cleanupRef.current();
     const canvas = gl.domElement;
     const onLost = (e) => {
       e.preventDefault();
@@ -90,10 +110,14 @@ export default function SceneCanvas({
     };
     canvas.addEventListener('webglcontextlost', onLost, false);
     canvas.addEventListener('webglcontextrestored', onRestored, false);
+    cleanupRef.current = () => {
+      canvas.removeEventListener('webglcontextlost', onLost, false);
+      canvas.removeEventListener('webglcontextrestored', onRestored, false);
+    };
   }, []);
 
+  useEffect(() => () => cleanupRef.current?.(), []);
   useEffect(() => {
-    // Keep contextLost flag reset when switching missions cleanly.
     setContextLost(false);
   }, [mission.id]);
 
@@ -110,21 +134,10 @@ export default function SceneCanvas({
       <Canvas
         className="scene-canvas"
         dpr={preset.dpr}
-        camera={
-          isEarth
-            ? { fov: 42, position: [0, 4.4, 16.5], near: 0.25, far: 280 }
-            : { fov: 40, position: [0.4, 1.5, 7.6], near: 0.15, far: 340 }
-        }
-        gl={{
-          antialias: quality !== 'LOW',
-          alpha: false,
-          powerPreference: 'default',
-          stencil: false,
-          preserveDrawingBuffer: true,
-          failIfMajorPerformanceCaveat: false,
-        }}
-        style={{ background: '#02040d' }}
-        resize={{ scroll: false, debounce: { scroll: 50, resize: 80 } }}
+        camera={isEarth ? EARTH_CAMERA : DEEP_CAMERA}
+        gl={glConfig}
+        style={CANVAS_STYLE}
+        resize={RESIZE_OPTS}
         onCreated={handleCreated}
       >
         <Suspense fallback={null}>

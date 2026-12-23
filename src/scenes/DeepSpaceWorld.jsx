@@ -179,19 +179,19 @@ export default function DeepSpaceWorld({
 
       <Stars radius={150} depth={80} count={Math.round(preset.stars * 1.3)} factor={6} saturation={0.2} fade speed={0.3} />
 
-      {/* Distant nebula-like depth washes (generated, not imagery) */}
-      <sprite position={[34, 12, -78]} scale={[66, 66, 1]}>
-        <spriteMaterial map={nebulaA} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      {/* Distant nebula-like depth washes (restrained scale to avoid Iris Xe overdraw) */}
+      <sprite position={[34, 12, -78]} scale={[38, 38, 1]}>
+        <spriteMaterial map={nebulaA} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </sprite>
-      <sprite position={[-46, -14, -60]} scale={[52, 52, 1]}>
-        <spriteMaterial map={nebulaB} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      <sprite position={[-46, -14, -60]} scale={[30, 30, 1]}>
+        <spriteMaterial map={nebulaB} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </sprite>
 
       {/* Distant Sun (actual NASA cubemap-cross GLB mesh) */}
       <group position={SUN_POS}>
         <primitive object={sunModel} />
-        <sprite scale={[52, 52, 1]}>
-          <spriteMaterial map={sunGlow} color="#ffd08a" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <sprite scale={[26, 26, 1]}>
+          <spriteMaterial map={sunGlow} color="#ffd08a" transparent opacity={0.8} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </sprite>
       </group>
 

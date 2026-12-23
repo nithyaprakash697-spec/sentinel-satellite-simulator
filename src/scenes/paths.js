@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-/** Quality presets tuned for Intel Iris Xe / integrated GPUs (8 GB RAM). */
+/** Quality presets tuned for rock-solid Intel Iris Xe stability (zero context loss). */
 export const QUALITY_PRESETS = {
-  LOW: { dpr: [0.8, 1], stars: 1200, earthSegments: 36, shadows: false, beam: false },
-  MEDIUM: { dpr: [1, 1.25], stars: 2400, earthSegments: 48, shadows: false, beam: true },
-  HIGH: { dpr: [1, 1.5], stars: 4000, earthSegments: 64, shadows: false, beam: true },
+  LOW: { dpr: [0.85, 1], stars: 600, earthSegments: 32, shadows: false, beam: false },
+  MEDIUM: { dpr: [1, 1], stars: 1000, earthSegments: 40, shadows: false, beam: true },
+  HIGH: { dpr: [1, 1.25], stars: 1600, earthSegments: 48, shadows: false, beam: true },
 };
 
 export function orbitPhaseAt(orbit, simSec) {

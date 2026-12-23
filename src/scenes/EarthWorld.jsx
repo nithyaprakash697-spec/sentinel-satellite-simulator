@@ -342,12 +342,12 @@ export default function EarthWorld({
       {/* Distant Sun (actual NASA cubemap-cross GLB mesh) */}
       <group position={[-28, 14, -48]}>
         <primitive object={sunModel} />
-        <sprite scale={[26, 26, 1]}>
+        <sprite scale={[14, 14, 1]}>
           <spriteMaterial
             map={glowTex}
             color="#ffd28a"
             transparent
-            opacity={0.8}
+            opacity={0.78}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
