@@ -1,13 +1,10 @@
-import React, { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { publicUrl } from '../data/publicUrl.js';
 import { QUALITY_PRESETS } from './paths.js';
-
-// Each mission world is its own chunk: Earth textures/models are never fetched
-// when flying the Voyager mission, and vice versa.
-const EarthWorld = lazy(() => import('./EarthWorld.jsx'));
-const DeepSpaceWorld = lazy(() => import('./DeepSpaceWorld.jsx'));
+import EarthWorld from './EarthWorld.jsx';
+import DeepSpaceWorld from './DeepSpaceWorld.jsx';
 
 const EARTH_CAMERA = { fov: 42, position: [0, 4.4, 16.5], near: 0.3, far: 260 };
 const DEEP_CAMERA = { fov: 40, position: [0.4, 1.5, 7.6], near: 0.2, far: 300 };
