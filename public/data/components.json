@@ -1,0 +1,336 @@
+{
+  "schema": "sentinel.components.v1",
+  "subsystems": {
+    "EPS": { "name": "Electrical Power", "short": "POWER", "color": "#f8c35a", "description": "Generation, storage and regulated distribution of spacecraft electrical power." },
+    "ADCS": { "name": "Attitude & Pointing", "short": "POINTING", "color": "#5cecff", "description": "Determines orientation and controls pointing. Attitude is independent of orbital trajectory." },
+    "COMM": { "name": "Communications", "short": "COMMS", "color": "#9b8cff", "description": "Radio downlink, command uplink and antenna pointing." },
+    "OBC": { "name": "Onboard Computing", "short": "COMPUTE", "color": "#72f1b8", "description": "Flight computing, command handling and science data storage." },
+    "THERMAL": { "name": "Thermal Control", "short": "THERMAL", "color": "#ff9b73", "description": "Heat rejection, heaters, sensors and component temperature limits." },
+    "PROPULSION": { "name": "Propulsion", "short": "PROPULSION", "color": "#ffb86b", "description": "Hydrazine propellant storage and trajectory-correction thrusters." },
+    "PAYLOAD": { "name": "Science Payload", "short": "PAYLOAD", "color": "#d2adff", "description": "Telescope, instruments and science data acquisition." },
+    "STRUCTURE": { "name": "Structure & Mechanisms", "short": "STRUCTURE", "color": "#b9c6df", "description": "Spacecraft bus, deployable booms, doors and drive mechanisms." }
+  },
+  "components": [
+    {
+      "id": "hst-sa-a", "name": "Solar Array Wing A", "shortName": "SAW A", "mission": "earth-orbit", "subsystem": "EPS", "role": "solar_array", "criticality": "essential",
+      "description": "One of two Hubble solar array wings. Generates about 1,240 W in this simplified continuous-sun model.",
+      "location": "Port solar array wing", "hotspot": [-0.6, -0.14, 0.32],
+      "normal": "1,240 W generation; sun-tracking drive nominal.", "telemetry": ["sa_power_a", "bus_voltage_v"],
+      "faults": [{ "type": "power_loss", "label": "Solar cell string degradation" }, { "type": "actuator_stuck", "label": "Solar array drive seized" }],
+      "redundancy": null
+    },
+    {
+      "id": "hst-sa-b", "name": "Solar Array Wing B", "shortName": "SAW B", "mission": "earth-orbit", "subsystem": "EPS", "role": "solar_array", "criticality": "essential",
+      "description": "Starboard solar array wing. The remaining wing can carry essential loads after a loss of output.",
+      "location": "Starboard solar array wing", "hotspot": [0.6, -0.14, 0.32],
+      "normal": "1,240 W generation; sun-tracking drive nominal.", "telemetry": ["sa_power_b", "bus_voltage_v"],
+      "faults": [{ "type": "power_loss", "label": "Solar cell string degradation" }, { "type": "actuator_stuck", "label": "Solar array drive seized" }],
+      "redundancy": null
+    },
+    {
+      "id": "hst-battery", "name": "Battery Bank", "shortName": "BATT", "mission": "earth-orbit", "subsystem": "EPS", "role": "battery", "criticality": "essential",
+      "description": "Simplified 1,600 Wh energy buffer for orbital eclipse and load transients. Capacity is scaled for real-time demonstration.",
+      "location": "Lower equipment bay", "hotspot": [-0.12, -0.72, 0.3],
+      "normal": "State of charge within limits; 9–24 °C preferred band.", "telemetry": ["battery_soc_pct", "battery_temp_c", "bus_voltage_v"],
+      "faults": [{ "type": "power_loss", "label": "Battery capacity loss" }, { "type": "overheat", "label": "Battery thermal runaway" }],
+      "redundancy": null
+    },
+    {
+      "id": "hst-pdu", "name": "Power Distribution Unit", "shortName": "PDU", "mission": "earth-orbit", "subsystem": "EPS", "role": "pdu", "criticality": "essential",
+      "description": "Regulates the primary bus and distributes protected power to each subsystem.",
+      "location": "Equipment section", "hotspot": [0.22, -0.6, 0.36],
+      "normal": "Primary bus 28 V ±0.5 V; distribution efficiency nominal.", "telemetry": ["bus_voltage_v", "bus_current_a"],
+      "faults": [{ "type": "bus_fault", "label": "Regulator / bus fault" }, { "type": "overheat", "label": "Power electronics overheat" }],
+      "redundancy": { "label": "Redundant regulator channel", "capacity": 0.95, "type": "internal" }
+    },
+    {
+      "id": "hst-rwa-1", "name": "Reaction Wheel 1", "shortName": "RWA 1", "mission": "earth-orbit", "subsystem": "ADCS", "role": "reaction_wheel", "criticality": "essential",
+      "description": "Momentum-exchange actuator used with the other reaction wheels to hold precision pointing.",
+      "location": "Aft equipment module", "hotspot": [-0.28, 0.12, 0.5],
+      "normal": "≈4,200 rpm; smooth torque; bearing temperature nominal.", "telemetry": ["rwa1_speed_rpm", "rwa_current_a", "pointing_error_mas"],
+      "faults": [{ "type": "actuator_stuck", "label": "Rotor seized / stuck" }, { "type": "overheat", "label": "Bearing overheat" }],
+      "redundancy": { "label": "Backup three-wheel control mode", "capacity": 0.93, "type": "internal" }
+    },
+    {
+      "id": "hst-rwa-2", "name": "Reaction Wheel 2", "shortName": "RWA 2", "mission": "earth-orbit", "subsystem": "ADCS", "role": "reaction_wheel", "criticality": "essential",
+      "description": "Second reaction wheel assembly. A failure degrades pointing and can create attitude drift.",
+      "location": "Aft equipment module", "hotspot": [0.24, 0.06, 0.52],
+      "normal": "≈3,850 rpm; smooth torque; bearing temperature nominal.", "telemetry": ["rwa2_speed_rpm", "rwa_current_a", "pointing_error_mas"],
+      "faults": [{ "type": "actuator_stuck", "label": "Rotor seized / stuck" }, { "type": "overheat", "label": "Bearing overheat" }],
+      "redundancy": { "label": "Backup three-wheel control mode", "capacity": 0.93, "type": "internal" }
+    },
+    {
+      "id": "hst-gyro", "name": "Gyroscope Assembly", "shortName": "GYRO", "mission": "earth-orbit", "subsystem": "ADCS", "role": "gyro", "criticality": "essential",
+      "description": "Rate-sensing gyroscopes feeding the attitude estimator. Bias drift corrupts spacecraft attitude knowledge.",
+      "location": "Pointing control electronics bay", "hotspot": [-0.12, 0.46, 0.44],
+      "normal": "Residual bias < 0.05 °/h; output noise low.", "telemetry": ["gyro_drift_deg_hr", "pointing_error_mas"],
+      "faults": [{ "type": "sensor_drift", "label": "Rate gyro bias drift" }, { "type": "overheat", "label": "Gyro electronics overheat" }],
+      "redundancy": { "label": "Redundant gyro channel", "capacity": 0.96, "type": "internal" }
+    },
+    {
+      "id": "hst-fgs", "name": "Fine Guidance Sensors", "shortName": "FGS", "mission": "earth-orbit", "subsystem": "ADCS", "role": "attitude_sensor", "criticality": "essential",
+      "description": "Interferometric guidance sensors that lock onto guide stars for arcsecond-class pointing.",
+      "location": "Aft focal plane", "hotspot": [0.16, 0.36, 0.5],
+      "normal": "Guide-star lock stable; guidance error ≈0.012 arcsec.", "telemetry": ["fgs_error_arcsec", "pointing_error_mas"],
+      "faults": [{ "type": "sensor_drift", "label": "Fine guidance sensor drift" }, { "type": "computer_fault", "label": "FGS processor lockup" }],
+      "redundancy": { "label": "Alternate Fine Guidance Sensor", "capacity": 0.9, "type": "internal" }
+    },
+    {
+      "id": "hst-hga", "name": "High-Gain Antenna", "shortName": "HGA", "mission": "earth-orbit", "subsystem": "COMM", "role": "antenna", "criticality": "essential",
+      "description": "Steerable high-gain antenna for TDRSS science downlink. Narrow beam makes it sensitive to attitude error.",
+      "location": "Forward equipment section", "hotspot": [-0.32, -0.42, 0.46],
+      "normal": "Pointing loss < 0.3 dB; downlink −82 dBm; margin 12.5 dB.", "telemetry": ["hga_pointing_error_deg", "signal_strength_dbm", "link_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "Feed / gain degradation" }, { "type": "actuator_stuck", "label": "Antenna pointing mechanism jam" }],
+      "redundancy": { "label": "Second high-gain antenna", "capacity": 0.9, "type": "internal" }
+    },
+    {
+      "id": "hst-tx", "name": "Downlink Transmitter", "shortName": "TX", "mission": "earth-orbit", "subsystem": "COMM", "role": "transmitter", "criticality": "essential",
+      "description": "S-band TT&C and Ku-band science downlink transmitter chain.",
+      "location": "Communications electronics bay", "hotspot": [0.26, -0.52, 0.42],
+      "normal": "18 W RF output; downlink margin 12.5 dB.", "telemetry": ["tx_power_w", "signal_strength_dbm", "link_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "RF amplifier degradation" }, { "type": "overheat", "label": "Transmitter thermal overload" }],
+      "redundancy": { "label": "Backup downlink transmitter", "capacity": 0.92, "type": "internal" }
+    },
+    {
+      "id": "hst-rx", "name": "Command Receiver", "shortName": "RX", "mission": "earth-orbit", "subsystem": "COMM", "role": "receiver", "criticality": "essential",
+      "description": "Receives stored commands and uplink ranging from the TDRSS relay.",
+      "location": "Communications electronics bay", "hotspot": [-0.26, -0.58, 0.35],
+      "normal": "Uplink margin 10.5 dB; command decoder nominal.", "telemetry": ["uplink_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "Receiver sensitivity loss" }, { "type": "computer_fault", "label": "Decoder / command logic fault" }],
+      "redundancy": { "label": "Redundant command receiver", "capacity": 0.95, "type": "internal" }
+    },
+    {
+      "id": "hst-computer", "name": "Flight Computer", "shortName": "OBC", "mission": "earth-orbit", "subsystem": "OBC", "role": "computer", "criticality": "essential",
+      "description": "Executes stored programs, attitude-control loops and SENTINEL autonomy.",
+      "location": "Support systems module", "hotspot": [-0.18, -0.34, 0.5],
+      "normal": "CPU load ≈42%; memory errors zero; command latency ≈46 ms.", "telemetry": ["obc_cpu_load_pct", "obc_mem_err_rate", "obc_cmd_latency_ms"],
+      "faults": [{ "type": "computer_fault", "label": "Processor / data bus lockup" }, { "type": "overheat", "label": "Computer thermal overload" }],
+      "redundancy": { "label": "Redundant processor module", "capacity": 0.92, "type": "internal" }
+    },
+    {
+      "id": "hst-recorder", "name": "Solid-State Recorder", "shortName": "SSR", "mission": "earth-orbit", "subsystem": "OBC", "role": "recorder", "criticality": "important",
+      "description": "Buffers science observations when the TDRSS relay is unavailable or data rate is reduced.",
+      "location": "Support systems module", "hotspot": [0.2, -0.3, 0.48],
+      "normal": "64% free space; nominal write throughput.", "telemetry": ["recorder_free_pct", "payload_data_quality_pct"],
+      "faults": [{ "type": "computer_fault", "label": "Recorder controller fault" }, { "type": "overheat", "label": "Recorder thermal overload" }],
+      "redundancy": { "label": "Redundant memory partition", "capacity": 0.86, "type": "internal" }
+    },
+    {
+      "id": "hst-thermal-ctrl", "name": "Thermal Control & Heaters", "shortName": "THERM", "mission": "earth-orbit", "subsystem": "THERMAL", "role": "thermal_control", "criticality": "essential",
+      "description": "Thermostats, heater zones and thermal control electronics that keep instruments in their operating band.",
+      "location": "Equipment section", "hotspot": [0.02, -0.12, 0.58],
+      "normal": "Payload bay ≈18 °C; heater duty ≈38%; thermostat active.", "telemetry": ["payload_temp_c", "heater_duty_pct", "battery_temp_c"],
+      "faults": [{ "type": "overheat", "label": "Heater stuck on / control runaway" }, { "type": "computer_fault", "label": "Thermostat controller lockup" }],
+      "redundancy": { "label": "Backup thermostat controller", "capacity": 0.93, "type": "internal" }
+    },
+    {
+      "id": "hst-thermal-sensors", "name": "Thermal Sensor Units", "shortName": "TSENS", "mission": "earth-orbit", "subsystem": "THERMAL", "role": "thermal_sensor", "criticality": "important",
+      "description": "Distributed temperature sensors used by the thermal controller and SENTINEL telemetry.",
+      "location": "Aperture and equipment bay", "hotspot": [-0.24, 0.6, 0.36],
+      "normal": "Sensor reading ≈20 °C; calibration within 0.2 °C.", "telemetry": ["thermal_sensor_c"],
+      "faults": [{ "type": "sensor_drift", "label": "Temperature sensor bias" }],
+      "redundancy": { "label": "Redundant thermal sensor", "capacity": 0.97, "type": "internal" }
+    },
+    {
+      "id": "hst-optics", "name": "Optical Telescope Assembly", "shortName": "OTA", "mission": "earth-orbit", "subsystem": "PAYLOAD", "role": "payload_optics", "criticality": "essential",
+      "description": "2.4 m primary mirror, optical bench, focusing mechanism and detector chain for Hubble's science observations.",
+      "location": "Forward shell", "hotspot": [0.0, 0.54, 0.36],
+      "normal": "Focus stable; science data quality ≈97%.", "telemetry": ["payload_data_quality_pct", "payload_capacity_pct", "payload_temp_c"],
+      "faults": [{ "type": "payload_fault", "label": "Optical / detector chain degradation" }, { "type": "actuator_stuck", "label": "Focus mechanism seized" }],
+      "redundancy": { "label": "Backup detector channel", "capacity": 0.84, "type": "internal", "excludeFaultTypes": ["actuator_stuck"] }
+    },
+    {
+      "id": "hst-instruments", "name": "Science Instruments", "shortName": "INST", "mission": "earth-orbit", "subsystem": "PAYLOAD", "role": "payload_instruments", "criticality": "important",
+      "description": "Imaging spectrograph and camera electronics that convert collected light into science data.",
+      "location": "Aft shroud instrument bays", "hotspot": [0.02, 0.08, 0.52],
+      "normal": "Instrument active capacity ≈96%; calibration residual low.", "telemetry": ["payload_capacity_pct", "payload_data_quality_pct"],
+      "faults": [{ "type": "payload_fault", "label": "Instrument electronics fault" }, { "type": "overheat", "label": "Instrument thermal overload" }, { "type": "sensor_drift", "label": "Detector calibration drift" }],
+      "redundancy": { "label": "Redundant instrument channel", "capacity": 0.86, "type": "internal" }
+    },
+    {
+      "id": "hst-bus", "name": "Spacecraft Bus Structure", "shortName": "BUS", "mission": "earth-orbit", "subsystem": "STRUCTURE", "role": "structure", "criticality": "essential",
+      "description": "Load-bearing spacecraft bus, harness routing and micro-vibration isolation path.",
+      "location": "Primary structure", "hotspot": [0.08, -0.82, 0.22],
+      "normal": "Micro-vibration 2.5 mg; harness continuity nominal.", "telemetry": ["structure_vibration_mg"],
+      "faults": [{ "type": "structural_fault", "label": "Bus panel / harness anomaly" }],
+      "redundancy": null
+    },
+    {
+      "id": "hst-door", "name": "Aperture Door Mechanism", "shortName": "DOOR", "mission": "earth-orbit", "subsystem": "STRUCTURE", "role": "mechanism", "criticality": "important",
+      "description": "Protective aperture door and its motor / latch drive. Must stay open for science observations.",
+      "location": "Forward aperture", "hotspot": [0.0, 0.93, 0.12],
+      "normal": "Door fully open; latch and drive current nominal.", "telemetry": ["payload_capacity_pct", "payload_data_quality_pct"],
+      "faults": [{ "type": "mechanism_jam", "label": "Aperture door mechanism jam" }],
+      "redundancy": { "label": "Backup door drive motor", "capacity": 0.9, "type": "internal" }
+    },
+
+    {
+      "id": "vg-rtg-1", "name": "RTG 1 (MHW-RTG)", "shortName": "RTG 1", "mission": "deep-space", "subsystem": "EPS", "role": "rtg", "criticality": "essential",
+      "description": "First radioisotope thermoelectric generator. Voyager has no solar arrays; all electrical power comes from its RTGs.",
+      "location": "RTG boom", "hotspot": [-0.34, 0.08, 0.1],
+      "normal": "82 W electrical output; casing temperature ≈310 °C.", "telemetry": ["rtg1_power_w", "power_margin_w", "rtg_temp_c"],
+      "faults": [{ "type": "power_loss", "label": "Thermocouple degradation" }],
+      "redundancy": null
+    },
+    {
+      "id": "vg-rtg-2", "name": "RTG 2 (MHW-RTG)", "shortName": "RTG 2", "mission": "deep-space", "subsystem": "EPS", "role": "rtg", "criticality": "essential",
+      "description": "Second radioisotope thermoelectric generator on the RTG boom.",
+      "location": "RTG boom", "hotspot": [-0.44, 0.04, 0.28],
+      "normal": "82 W electrical output; casing temperature ≈310 °C.", "telemetry": ["rtg2_power_w", "power_margin_w", "rtg_temp_c"],
+      "faults": [{ "type": "power_loss", "label": "Thermocouple degradation" }],
+      "redundancy": null
+    },
+    {
+      "id": "vg-rtg-3", "name": "RTG 3 (MHW-RTG)", "shortName": "RTG 3", "mission": "deep-space", "subsystem": "EPS", "role": "rtg", "criticality": "essential",
+      "description": "Third radioisotope thermoelectric generator; output is summed with the other two units on the power bus.",
+      "location": "RTG boom", "hotspot": [-0.38, 0.12, -0.14],
+      "normal": "82 W electrical output; casing temperature ≈310 °C.", "telemetry": ["rtg3_power_w", "power_margin_w", "rtg_temp_c"],
+      "faults": [{ "type": "power_loss", "label": "Thermocouple degradation" }],
+      "redundancy": null
+    },
+    {
+      "id": "vg-pdu", "name": "Power Conditioning & Distribution", "shortName": "PWR", "mission": "deep-space", "subsystem": "EPS", "role": "pdu", "criticality": "essential",
+      "description": "Shunt regulators, bus conditioning and circuit protection. Voyager has no battery, so load must never exceed generation.",
+      "location": "Bus electronics compartment", "hotspot": [0.14, -0.2, 0.36],
+      "normal": "Bus 28.5 V; load ≈228 W; margin ≈18 W.", "telemetry": ["bus_voltage_v", "bus_load_w", "power_margin_w"],
+      "faults": [{ "type": "bus_fault", "label": "Shunt regulator / bus fault" }, { "type": "overheat", "label": "Power electronics overheat" }],
+      "redundancy": { "label": "Redundant shunt-regulator channel", "capacity": 0.93, "type": "internal" }
+    },
+    {
+      "id": "vg-gyro", "name": "Gyro Assembly", "shortName": "GYRO", "mission": "deep-space", "subsystem": "ADCS", "role": "gyro", "criticality": "essential",
+      "description": "Rate-integrating gyroscopes for three-axis attitude sensing during long cruises.",
+      "location": "Attitude control electronics bay", "hotspot": [0.04, -0.04, 0.36],
+      "normal": "Bias drift ≈0.02 °/h; spacecraft pointing error ≈0.04°.", "telemetry": ["gyro_drift_deg_hr", "pointing_error_deg"],
+      "faults": [{ "type": "sensor_drift", "label": "Gyro bias drift" }, { "type": "overheat", "label": "Gyro electronics overheat" }],
+      "redundancy": { "label": "Backup gyro channel", "capacity": 0.94, "type": "internal" }
+    },
+    {
+      "id": "vg-star-tracker", "name": "Canopus Star Tracker", "shortName": "TRACKER", "mission": "deep-space", "subsystem": "ADCS", "role": "star_tracker", "criticality": "important",
+      "description": "Optical star tracker that fixes Voyager's attitude on Canopus. Loss of lock degrades pointing and HGA gain.",
+      "location": "Science boom / bus deck", "hotspot": [0.32, 0.06, 0.06],
+      "normal": "Canopus lock stable; spacecraft pointing error ≈0.04°.", "telemetry": ["pointing_error_deg", "hga_pointing_error_deg"],
+      "faults": [{ "type": "sensor_drift", "label": "False star lock / drift" }, { "type": "computer_fault", "label": "Tracker processor lockup" }],
+      "redundancy": { "label": "Sun sensor + gyro attitude fallback", "capacity": 0.72, "type": "partial" }
+    },
+    {
+      "id": "vg-jets-a", "name": "Attitude Thruster Set A", "shortName": "JETS A", "mission": "deep-space", "subsystem": "ADCS", "role": "attitude_thrusters", "criticality": "essential",
+      "description": "Hydrazine attitude-control thruster branch A. Changes attitude only; it does not by itself set the cruise trajectory.",
+      "location": "Bus thruster clusters", "hotspot": [0.22, -0.3, 0.3],
+      "normal": "Pulse rate ≈3.2 pulses/min; propellant flow ≈0.02 g/s.", "telemetry": ["attitude_thruster_pulse_rate", "propellant_flow_g_s", "pointing_error_deg"],
+      "faults": [{ "type": "thruster_stuck", "label": "Thruster valve stuck open" }, { "type": "propellant_leak", "label": "Thruster seal leak" }],
+      "redundancy": { "label": "Attitude Thruster Set B", "capacity": 0.92, "type": "internal" }
+    },
+    {
+      "id": "vg-jets-b", "name": "Attitude Thruster Set B", "shortName": "JETS B", "mission": "deep-space", "subsystem": "ADCS", "role": "attitude_thrusters", "criticality": "essential",
+      "description": "Hydrazine attitude-control thruster branch B, providing a redundant branch for attitude control.",
+      "location": "Bus thruster clusters", "hotspot": [-0.2, -0.34, 0.28],
+      "normal": "Pulse rate ≈3.2 pulses/min; propellant flow ≈0.02 g/s.", "telemetry": ["attitude_thruster_pulse_rate", "propellant_flow_g_s", "pointing_error_deg"],
+      "faults": [{ "type": "thruster_stuck", "label": "Thruster valve stuck open" }, { "type": "propellant_leak", "label": "Thruster seal leak" }],
+      "redundancy": { "label": "Attitude Thruster Set A", "capacity": 0.92, "type": "internal" }
+    },
+    {
+      "id": "vg-hga", "name": "High-Gain Antenna (3.7 m)", "shortName": "HGA", "mission": "deep-space", "subsystem": "COMM", "role": "antenna", "criticality": "essential",
+      "description": "3.7 m parabolic high-gain antenna. Voyager points the entire spacecraft so the HGA stays on Earth.",
+      "location": "Top of bus / dish", "hotspot": [0.06, 0.42, 0.04],
+      "normal": "HGA pointing error ≈0.045°; downlink margin 6.5 dB.", "telemetry": ["hga_pointing_error_deg", "signal_strength_dbm", "link_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "Feed / reflector gain degradation" }, { "type": "structural_fault", "label": "Dish reflector / feed structural damage" }],
+      "redundancy": null
+    },
+    {
+      "id": "vg-tx", "name": "X-Band Transmitter", "shortName": "TX", "mission": "deep-space", "subsystem": "COMM", "role": "transmitter", "criticality": "essential",
+      "description": "X-band downlink chain with traveling-wave tube amplifier and exciter.",
+      "location": "Bus electronics compartment", "hotspot": [0.26, 0.14, 0.16],
+      "normal": "20 W RF; downlink margin 6.5 dB.", "telemetry": ["tx_power_w", "signal_strength_dbm", "link_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "TWTA / exciter degradation" }, { "type": "overheat", "label": "Transmitter thermal overload" }],
+      "redundancy": { "label": "Backup X-band exciter / TWTA path", "capacity": 0.88, "type": "internal" }
+    },
+    {
+      "id": "vg-rx", "name": "Command Receiver", "shortName": "RX", "mission": "deep-space", "subsystem": "COMM", "role": "receiver", "criticality": "essential",
+      "description": "Receives sequence updates and commands from the Deep Space Network.",
+      "location": "Bus electronics compartment", "hotspot": [-0.14, 0.16, 0.22],
+      "normal": "Uplink margin 8 dB; command decoder nominal.", "telemetry": ["uplink_margin_db"],
+      "faults": [{ "type": "comm_degradation", "label": "Receiver sensitivity loss" }, { "type": "computer_fault", "label": "Command decoder fault" }],
+      "redundancy": { "label": "Backup command receiver", "capacity": 0.94, "type": "internal" }
+    },
+    {
+      "id": "vg-ccs", "name": "Computer Command Subsystem", "shortName": "CCS", "mission": "deep-space", "subsystem": "OBC", "role": "computer", "criticality": "essential",
+      "description": "Voyager's main command and control computer. In this simulator it also hosts SENTINEL autonomy.",
+      "location": "Bus electronics compartment", "hotspot": [0.02, -0.16, 0.42],
+      "normal": "CPU load ≈44%; memory errors zero; compute latency ≈0.8 s.", "telemetry": ["ccs_cpu_load_pct", "ccs_mem_err_rate", "ccs_cmd_latency_s"],
+      "faults": [{ "type": "computer_fault", "label": "CCS processor / memory fault" }, { "type": "overheat", "label": "CCS thermal overload" }],
+      "redundancy": { "label": "CCS backup processor bank", "capacity": 0.9, "type": "internal" }
+    },
+    {
+      "id": "vg-fds", "name": "Flight Data Subsystem", "shortName": "FDS", "mission": "deep-space", "subsystem": "OBC", "role": "recorder", "criticality": "essential",
+      "description": "Formats, stores and compresses science data before downlink. No tape recorder is modeled as a separate unit.",
+      "location": "Bus electronics compartment", "hotspot": [-0.1, -0.2, 0.44],
+      "normal": "Data load ≈48%; integrity ≈99%.", "telemetry": ["fds_load_pct", "fds_data_integrity_pct", "data_rate_kbps"],
+      "faults": [{ "type": "computer_fault", "label": "FDS formatting / memory fault" }, { "type": "overheat", "label": "FDS thermal overload" }],
+      "redundancy": { "label": "FDS backup memory bank", "capacity": 0.82, "type": "internal" }
+    },
+    {
+      "id": "vg-thermal-ctrl", "name": "Thermal Louvers & Heaters", "shortName": "THERM", "mission": "deep-space", "subsystem": "THERMAL", "role": "thermal_control", "criticality": "essential",
+      "description": "Louver drives, heater zones and thermal control electronics that regulate the science bay and electronics.",
+      "location": "Bus thermal control deck", "hotspot": [-0.24, 0.08, 0.38],
+      "normal": "Science bay ≈16 °C; louver opening ≈62%; heater control active.", "telemetry": ["payload_temp_c", "louver_opening_pct", "rtg_temp_c"],
+      "faults": [{ "type": "overheat", "label": "Louver drive / heater runaway" }, { "type": "mechanism_jam", "label": "Louver mechanism jammed closed" }],
+      "redundancy": { "label": "Backup louver actuator", "capacity": 0.88, "type": "internal" }
+    },
+    {
+      "id": "vg-thermal-sensors", "name": "Thermal Sensor Units", "shortName": "TSENS", "mission": "deep-space", "subsystem": "THERMAL", "role": "thermal_sensor", "criticality": "important",
+      "description": "Temperature sensors for the science bay, bus electronics and RTG thermal monitoring.",
+      "location": "Distributed thermal harness", "hotspot": [0.14, 0.18, 0.4],
+      "normal": "Sensor reading ≈24 °C; calibration within 0.3 °C.", "telemetry": ["thermal_sensor_c"],
+      "faults": [{ "type": "sensor_drift", "label": "Temperature sensor bias" }],
+      "redundancy": { "label": "Redundant thermal sensor", "capacity": 0.97, "type": "internal" }
+    },
+    {
+      "id": "vg-tcm", "name": "Trajectory Correction Thrusters", "shortName": "TCM", "mission": "deep-space", "subsystem": "PROPULSION", "role": "tcm_thruster", "criticality": "essential",
+      "description": "Hydrazine thrusters used for trajectory-correction manoeuvres. A stuck-open or leaking thruster changes the actual cruise path.",
+      "location": "Propulsion module", "hotspot": [0.22, -0.52, 0.08],
+      "normal": "Idle between manoeuvres; propellant pressure ≈1,500 kPa.", "telemetry": ["tcm_thrust_n", "propellant_pressure_kpa", "propellant_flow_g_s"],
+      "faults": [{ "type": "thruster_stuck", "label": "TCM thruster stuck firing" }, { "type": "propellant_leak", "label": "TCM thruster valve leak" }],
+      "redundancy": { "label": "Remaining TCM thruster pair (replanned burn)", "capacity": 0.68, "type": "partial" }
+    },
+    {
+      "id": "vg-propellant", "name": "Propellant Tank & Valves", "shortName": "PROP", "mission": "deep-space", "subsystem": "PROPULSION", "role": "propellant_system", "criticality": "essential",
+      "description": "Hydrazine tank, isolation valves and pressure transducers for the attitude and trajectory-correction thrusters.",
+      "location": "Propulsion module", "hotspot": [-0.16, -0.5, 0.22],
+      "normal": "Tank pressure ≈1,500 kPa; flow ≈0.02 g/s when idle.", "telemetry": ["propellant_pressure_kpa", "propellant_flow_g_s"],
+      "faults": [{ "type": "propellant_leak", "label": "Tank / feed-line leak" }, { "type": "sensor_drift", "label": "Pressure transducer bias" }],
+      "redundancy": { "label": "Backup pressure transducer", "capacity": 0.97, "type": "internal", "excludeFaultTypes": ["propellant_leak"] }
+    },
+    {
+      "id": "vg-science", "name": "Science Instruments Suite", "shortName": "SCI", "mission": "deep-space", "subsystem": "PAYLOAD", "role": "payload_instruments", "criticality": "important",
+      "description": "Fields, particles, plasma-wave and imaging instrument electronics distributed across the science boom.",
+      "location": "Science boom and bus", "hotspot": [0.44, 0.18, 0.22],
+      "normal": "Instrument capacity ≈95%; science data quality ≈96%.", "telemetry": ["payload_capacity_pct", "payload_data_quality_pct", "payload_temp_c"],
+      "faults": [{ "type": "payload_fault", "label": "Instrument electronics fault" }, { "type": "overheat", "label": "Instrument thermal overload" }, { "type": "sensor_drift", "label": "Detector calibration drift" }],
+      "redundancy": { "label": "Redundant instrument electronics", "capacity": 0.84, "type": "internal" }
+    },
+    {
+      "id": "vg-scan-platform", "name": "Scan Platform", "shortName": "SCAN", "mission": "deep-space", "subsystem": "PAYLOAD", "role": "scan_platform", "criticality": "important",
+      "description": "Two-axis pointing platform for Voyager's remote-sensing instruments. Seized bearings limit instrument pointing.",
+      "location": "Science boom", "hotspot": [0.52, 0.02, 0.3],
+      "normal": "Slew axis free; encoder residual low.", "telemetry": ["payload_capacity_pct", "payload_data_quality_pct"],
+      "faults": [{ "type": "actuator_stuck", "label": "Scan platform seized" }, { "type": "sensor_drift", "label": "Platform encoder drift" }],
+      "redundancy": { "label": "Backup scan-platform drive electronics", "capacity": 0.78, "type": "partial", "excludeFaultTypes": ["actuator_stuck"] }
+    },
+    {
+      "id": "vg-bus", "name": "Spacecraft Bus Structure", "shortName": "BUS", "mission": "deep-space", "subsystem": "STRUCTURE", "role": "structure", "criticality": "essential",
+      "description": "Ten-sided bus structure, thermal louvers mounting and harness routing for the interstellar probe.",
+      "location": "Main bus", "hotspot": [0.0, 0.04, 0.5],
+      "normal": "Micro-vibration 2.2 mg; harness continuity nominal.", "telemetry": ["structure_vibration_mg"],
+      "faults": [{ "type": "structural_fault", "label": "Bus panel / harness anomaly" }],
+      "redundancy": null
+    },
+    {
+      "id": "vg-boom", "name": "Magnetometer Boom", "shortName": "BOOM", "mission": "deep-space", "subsystem": "STRUCTURE", "role": "mechanism", "criticality": "important",
+      "description": "Deployable magnetometer boom and latch mechanism. Boom dynamics can inject vibration into magnetic-field data.",
+      "location": "Science boom truss", "hotspot": [-0.46, 0.34, -0.28],
+      "normal": "Latched at 13 m; boom dynamics nominal.", "telemetry": ["structure_vibration_mg", "payload_data_quality_pct"],
+      "faults": [{ "type": "mechanism_jam", "label": "Boom latch / deployment jam" }],
+      "redundancy": { "label": "Backup boom latch actuator", "capacity": 0.82, "type": "partial" }
+    }
+  ]
+}

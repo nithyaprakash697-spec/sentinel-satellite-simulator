@@ -1,0 +1,86 @@
+{
+  "schema": "sentinel.missions.v1",
+  "simulationNote": "Accelerated, illustrative engineering simulation. Planetary and trajectory geometry is compressed for real-time legibility; Voyager's cruise path is illustrative and is not ephemeris data.",
+  "simSecondsPerTickAt1x": 60,
+  "tickHz": 4,
+  "missions": [
+    {
+      "id": "earth-orbit",
+      "scenario": "SCENARIO 01",
+      "name": "EARTH ORBITAL MISSION",
+      "spacecraft": "Hubble Space Telescope",
+      "shortName": "HUBBLE",
+      "eyebrow": "LOW EARTH ORBIT · 540 KM",
+      "tagline": "Keep the observatory seeing.",
+      "description": "Command the Hubble Space Telescope in low Earth orbit. Monitor its power, pointing, thermal and data subsystems, inject realistic faults and watch SENTINEL detect, classify and reconfigure around them.",
+      "model": "assets/models/satellites/hubble.glb",
+      "modelScale": 1.65,
+      "modelRotation": [0.1, 0.35, -0.08],
+      "telemetryProfile": "hubble",
+      "previewImage": "assets/backgrounds/preview-hubble.png",
+      "fallbackImage": "assets/backgrounds/fallback-hubble.png",
+      "webglTheme": "earth-orbit",
+      "accent": "#5cecff",
+      "missionFacts": [
+        { "label": "ORBIT", "value": "28.5° · LEO" },
+        { "label": "POWER", "value": "Dual solar arrays" },
+        { "label": "POINTING", "value": "Reaction wheels + FGS" },
+        { "label": "DOWNLINK", "value": "Simulated TDRSS relay" }
+      ],
+      "orbit": {
+        "altitudeKm": 540,
+        "periodSimSec": 5724,
+        "inclinationDeg": 28.5,
+        "sceneRadius": 8.55,
+        "sceneInclinationRad": 0.46,
+        "earthSceneRadius": 4.55,
+        "phase0": 0.85,
+        "groundStation": { "name": "TDRSS / White Sands relay", "lat": 32.5, "lon": -106.6 }
+      },
+      "physicsNotes": [
+        "Hubble has no propulsion system. An ADCS fault changes attitude and pointing, never the orbital path.",
+        "Power balance is a simplified continuous-sun energy model with a scaled battery reserve for real-time legibility."
+      ],
+      "procedures": {
+        "eps": "Battery reserve 1,600 Wh (scaled demo value). Solar arrays 2 × 1,240 W."
+      }
+    },
+    {
+      "id": "deep-space",
+      "scenario": "SCENARIO 02",
+      "name": "DEEP SPACE EXPLORATION",
+      "spacecraft": "Voyager 1",
+      "shortName": "VOYAGER",
+      "eyebrow": "INTERSTELLAR CRUISE · ILLUSTRATIVE PATH",
+      "tagline": "Keep the signal alive across the dark.",
+      "description": "Fly the Voyager 1 probe on an illustrative interstellar cruise. Balance radioisotope power, thermal limits, a 3.7 m high-gain antenna and hydrazine propulsion while SENTINEL heals what it can.",
+      "model": "assets/models/satellites/voyager.glb",
+      "modelScale": 1.9,
+      "modelRotation": [0.12, -0.55, 0.1],
+      "telemetryProfile": "voyager",
+      "previewImage": "assets/backgrounds/preview-voyager.png",
+      "fallbackImage": "assets/backgrounds/fallback-voyager.png",
+      "webglTheme": "deep-space",
+      "accent": "#9b8cff",
+      "missionFacts": [
+        { "label": "POWER", "value": "3 × MHW-RTG" },
+        { "label": "POINTING", "value": "Gyros + Canopus tracker" },
+        { "label": "DOWNLINK", "value": "3.7 m HGA · X-band" },
+        { "label": "CRUISE", "value": "Illustrative trajectory" }
+      ],
+      "orbit": {
+        "reference": "Illustrative deep-space cruise curve; not actual ephemeris",
+        "earthDistanceLabel": "Interstellar cruise · comm light-time simulated",
+        "phase0": 0.0
+      },
+      "physicsNotes": [
+        "Voyager carries no solar arrays and no reaction wheels. It uses radioisotope thermoelectric generators and hydrazine thrusters.",
+        "The cruise path, Earth marker distance and trajectory deviation are illustrative, not ephemeris-grade navigation."
+      ],
+      "procedures": {
+        "eps": "Three MHW-RTGs, 3 × 82 W (demo-scaled). No battery: generation must exceed load.",
+        "propulsion": "Hydrazine blowdown system, 1,500 kPa nominal. Thrusters are isolated by branch valves."
+      }
+    }
+  ]
+}

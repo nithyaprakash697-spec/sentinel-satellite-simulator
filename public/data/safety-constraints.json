@@ -1,0 +1,34 @@
+{
+  "schema": "sentinel.safety-constraints.v1",
+  "note": "A candidate is SAFETY-FEASIBLE only if a forward projection with that candidate active avoids mission loss and satisfies every hard constraint. Non-hard constraints are shown as warnings. Limits are illustrative simulator settings, not Hubble/Voyager flight rules.",
+  "missions": {
+    "earth-orbit": {
+      "projectionTicks": 72,
+      "constraints": [
+        { "id": "e-batt-min", "label": "Battery reserve", "metric": "power.batterySocPct", "op": ">=", "value": 25, "unit": "%", "hard": true, "reason": "Below 25% the 1,600 Wh buffer cannot ride through an eclipse or another fault." },
+        { "id": "e-batt-sustain", "label": "Reserve sustainability", "metric": "power.batterySocPct", "op": ">=", "value": 65, "unit": "%", "hard": true, "when": "power.marginW < 0", "reason": "With a negative power balance, reserve must still be above 65% at the 72-tick planning horizon." },
+        { "id": "e-bus-min", "label": "Bus voltage", "metric": "power.busVoltageV", "op": ">=", "value": 26.2, "unit": "V", "hard": true, "reason": "Regulated bus must stay above 26.2 V for avionics and payload." },
+        { "id": "e-payload-temp", "label": "Payload bay temperature", "metric": "thermal.payloadTempC", "op": "<=", "value": 36, "unit": "°C", "hard": true, "reason": "Optical bench and instrument detectors exceed their safe operating band." },
+        { "id": "e-batt-temp", "label": "Battery temperature", "metric": "thermal.batteryTempC", "op": "<=", "value": 42, "unit": "°C", "hard": true, "reason": "Battery thermal runaway risk above 42 °C." },
+        { "id": "e-pointing-warn", "label": "Pointing quality", "metric": "adcs.pointingErrorMas", "op": "<=", "value": 700, "unit": "mas", "hard": false, "reason": "Science pointing quality target." },
+        { "id": "e-link-warn", "label": "Downlink margin", "metric": "comm.linkMarginDb", "op": ">=", "value": 0, "unit": "dB", "hard": false, "reason": "Positive downlink margin target for telemetry and science." }
+      ],
+      "scoringWeights": { "power": 1.0, "thermal": 0.95, "pointing": 0.72, "comm": 0.6, "payload": 0.62, "obc": 0.25, "structure": 0.15, "propulsion": 0, "orbit": 0 }
+    },
+    "deep-space": {
+      "projectionTicks": 24,
+      "constraints": [
+        { "id": "d-power-margin", "label": "Power margin (no battery)", "metric": "power.marginW", "op": ">=", "value": 0, "unit": "W", "hard": true, "reason": "Voyager has no battery: RTG generation must cover all loads on every projected tick." },
+        { "id": "d-bus-min", "label": "Bus voltage", "metric": "power.busVoltageV", "op": ">=", "value": 26.5, "unit": "V", "hard": true, "reason": "Regulated bus must stay above 26.5 V." },
+        { "id": "d-payload-temp", "label": "Science bay temperature", "metric": "thermal.payloadTempC", "op": "<=", "value": 36, "unit": "°C", "hard": true, "reason": "Science electronics and scan platform exceed their thermal band." },
+        { "id": "d-rtg-temp", "label": "RTG casing temperature", "metric": "thermal.rtgTempC", "op": "<=", "value": 430, "unit": "°C", "hard": true, "reason": "RTG casing approaches its thermocouple/structural limit." },
+        { "id": "d-pointing", "label": "Attitude pointing", "metric": "adcs.pointingErrorDeg", "op": "<=", "value": 3.2, "unit": "°", "hard": true, "reason": "Attitude error leaves the 3.7 m HGA beyond usable beam width." },
+        { "id": "d-propellant", "label": "Propellant reserve", "metric": "propulsion.propellantRemainingPct", "op": ">=", "value": 20, "unit": "%", "hard": true, "reason": "Reserve must remain for future trajectory-correction manoeuvres." },
+        { "id": "d-pressure", "label": "Propellant pressure", "metric": "propulsion.propellantPressureKpa", "op": ">=", "value": 300, "unit": "kPa", "hard": true, "reason": "Minimum feed pressure for attitude and TCM thrusters." },
+        { "id": "d-orbit-warn", "label": "Cruise deviation", "metric": "orbit.deviationKm", "op": "<=", "value": 8, "unit": "km", "hard": false, "reason": "Illustrative trajectory deviation target." },
+        { "id": "d-link-warn", "label": "Downlink margin", "metric": "comm.linkMarginDb", "op": ">=", "value": 0, "unit": "dB", "hard": false, "reason": "Positive X-band downlink margin target." }
+      ],
+      "scoringWeights": { "power": 1.35, "thermal": 0.95, "pointing": 0.7, "comm": 0.72, "payload": 0.58, "obc": 0.25, "structure": 0.15, "propulsion": 0.9, "orbit": 1.15 }
+    }
+  }
+}

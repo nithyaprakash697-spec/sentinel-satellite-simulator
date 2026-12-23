@@ -1,0 +1,179 @@
+{
+  "schema": "sentinel.reconfiguration-candidates.v1",
+  "note": "Actions are hardware-valid, mission-scoped templates. The generator only creates candidates whose preconditions match the active spacecraft model and injected faults; every candidate is then projected in the simulator and rejected if a hard safety constraint fails. Actions mitigate consequences — they never erase a physical fault record.",
+  "actions": [
+    {
+      "id": "hubble-payload-suspend",
+      "label": "Suspend science payload & non-critical loads",
+      "shortLabel": "Payload suspend",
+      "description": "Turn off instrument operations, high-rate science downlink and non-critical heaters to cut the Hubble bus load.",
+      "kind": "load_shed",
+      "missions": ["earth-orbit"],
+      "when": { "signals": ["powerStress"] },
+      "effects": { "loadShedW": 780, "payloadCapacityPenaltyPct": 88, "dataRatePenaltyPct": 35 },
+      "tags": ["EPS", "PAYLOAD"],
+      "risk": 0.26
+    },
+    {
+      "id": "hubble-emergency-safehold",
+      "label": "Emergency safe-hold power mode",
+      "shortLabel": "Emergency safe-hold",
+      "description": "Drop to the 1,140 W survival floor: science off, beacon downlink, heaters on minimum duty and coarse attitude hold. Uses the full 1,200 W load-shed authority.",
+      "kind": "load_shed",
+      "missions": ["earth-orbit"],
+      "when": { "signals": ["powerStress"] },
+      "effects": { "loadShedW": 1200, "payloadCapacityPenaltyPct": 94, "dataRatePenaltyPct": 68 },
+      "tags": ["EPS", "PAYLOAD"],
+      "risk": 0.52
+    },
+    {
+      "id": "voyager-minimum-science",
+      "label": "Minimum-science cruise mode",
+      "shortLabel": "Minimum-science",
+      "description": "Cut science duty, lower X-band data rate and trim non-essential avionics so the remaining RTGs cover a 152 W load.",
+      "kind": "load_shed",
+      "missions": ["deep-space"],
+      "when": { "signals": ["powerStress"] },
+      "effects": { "loadShedW": 76, "payloadCapacityPenaltyPct": 58, "dataRatePenaltyPct": 35 },
+      "tags": ["EPS", "PAYLOAD"],
+      "risk": 0.32
+    },
+    {
+      "id": "voyager-essential-survival",
+      "label": "Essential survival load profile",
+      "shortLabel": "Essential survival",
+      "description": "Shed 112 W to the 116 W survival floor: science off, transmitter in beacon mode, only CCS, FDS housekeeping, thermal survival, attitude deadband and receiver stay powered.",
+      "kind": "load_shed",
+      "missions": ["deep-space"],
+      "when": { "signals": ["powerStress"] },
+      "effects": { "loadShedW": 112, "payloadCapacityPenaltyPct": 94, "dataRatePenaltyPct": 72 },
+      "tags": ["EPS", "PAYLOAD", "COMM"],
+      "risk": 0.57
+    },
+    {
+      "id": "solar-string-bypass",
+      "label": "Bypass faulted solar-array strings & rebalance bus",
+      "shortLabel": "Array string bypass",
+      "description": "Open isolation relays around degraded cell strings and rebalance the remaining array sections. Does not repair damaged cells; expected 32% mitigation of array power_loss.",
+      "kind": "fault_mitigation",
+      "missions": ["earth-orbit"],
+      "when": { "roles": ["solar_array"], "faultTypes": ["power_loss"] },
+      "effects": { "mitigations": [{ "roles": ["solar_array"], "faultTypes": ["power_loss"], "factor": 0.32 }] },
+      "tags": ["EPS"],
+      "risk": 0.2
+    },
+    {
+      "id": "thermal-safe-reconfig",
+      "label": "Thermal safe-hold & heat-load reduction",
+      "shortLabel": "Thermal reconfig",
+      "description": "Reduce instrument dissipation, maximise radiator/heat-rejection path and drive surviving heaters/louvers under backup control. Mitigates 55% of thermal loading.",
+      "kind": "thermal",
+      "when": { "signals": ["thermalStress"] },
+      "effects": { "thermalMitigationFactor": 0.55, "payloadCapacityPenaltyPct": 34 },
+      "tags": ["THERMAL", "PAYLOAD"],
+      "risk": 0.29
+    },
+    {
+      "id": "pointing-safe-hold",
+      "label": "ADCS safe-hold & alternate reference blend",
+      "shortLabel": "Pointing safe-hold",
+      "description": "Use surviving attitude sensors, tighten deadbands and blend the alternate attitude reference to hold the line of sight. Attitude only — cruise orbit is untouched.",
+      "kind": "pointing",
+      "when": { "signals": ["pointingStress"] },
+      "effects": { "pointingMitigationFactor": 0.42, "payloadCapacityPenaltyPct": 24 },
+      "tags": ["ADCS"],
+      "risk": 0.25
+    },
+    {
+      "id": "gyro-recalibrate",
+      "label": "Recalibrate sensor & blend backup reference",
+      "shortLabel": "Sensor recalibration",
+      "description": "Re-initialise the drifting attitude sensor and blend it with an alternate reference. Mitigates 55% of sensor-drift bias.",
+      "kind": "fault_mitigation",
+      "when": { "roles": ["gyro", "attitude_sensor", "star_tracker"], "faultTypes": ["sensor_drift"] },
+      "effects": { "mitigations": [{ "roles": ["gyro", "attitude_sensor", "star_tracker"], "faultTypes": ["sensor_drift"], "factor": 0.55 }] },
+      "tags": ["ADCS"],
+      "risk": 0.17
+    },
+    {
+      "id": "comm-narrowbeam-recovery",
+      "label": "Narrow-beam re-acquisition & coding mode",
+      "shortLabel": "Comm recovery mode",
+      "description": "Re-acquire the ground beam, lower the coding rate and apply error-correcting waveform modes. Mitigates 38% of RF/antenna pointing losses at a data-rate cost.",
+      "kind": "comm",
+      "when": { "signals": ["commStress"] },
+      "effects": { "commMitigationFactor": 0.38, "dataRatePenaltyPct": 42 },
+      "tags": ["COMM"],
+      "risk": 0.18
+    },
+    {
+      "id": "payload-reconfigure",
+      "label": "Replan science sequence & redundant channels",
+      "shortLabel": "Payload replan",
+      "description": "Move observations onto surviving detector/instrument channels, reduce cadence and recalibrate against reference sources. Mitigates 45% of payload loss.",
+      "kind": "payload",
+      "when": { "signals": ["payloadStress"] },
+      "effects": { "payloadMitigationFactor": 0.45, "dataRatePenaltyPct": 15 },
+      "tags": ["PAYLOAD"],
+      "risk": 0.17
+    },
+    {
+      "id": "tcm-isolate-replan",
+      "label": "Isolate faulted TCM branch & replan cruise burn",
+      "shortLabel": "TCM isolate + replan",
+      "description": "Latch the isolation valve on the faulted trajectory-correction thruster branch, cancel the unplanned burn and replan the remaining correction with the surviving pair. Removes 80% of remaining trajectory deviation.",
+      "kind": "propulsion",
+      "missions": ["deep-space"],
+      "when": { "roles": ["tcm_thruster"], "faultTypes": ["thruster_stuck", "propellant_leak"] },
+      "effects": { "mitigations": [{ "roles": ["tcm_thruster"], "faultTypes": ["thruster_stuck", "propellant_leak"], "factor": 0.82 }], "replanOrbit": true },
+      "tags": ["PROPULSION"],
+      "risk": 0.3
+    },
+    {
+      "id": "feed-isolate-leak",
+      "label": "Isolate leaking propellant branch",
+      "shortLabel": "Feed isolation",
+      "description": "Close latch valves around the leaking hydrazine branch. Stops most leak flow and unplanned thrust; remaining propellant is reserved for attitude control.",
+      "kind": "propulsion",
+      "missions": ["deep-space"],
+      "when": { "roles": ["propellant_system", "tcm_thruster", "attitude_thrusters"], "faultTypes": ["propellant_leak"] },
+      "effects": { "mitigations": [{ "roles": ["propellant_system", "tcm_thruster", "attitude_thrusters"], "faultTypes": ["propellant_leak"], "factor": 0.8 }] },
+      "tags": ["PROPULSION"],
+      "risk": 0.24
+    },
+    {
+      "id": "thruster-isolate",
+      "label": "Latch off faulted attitude thruster",
+      "shortLabel": "Jet isolation",
+      "description": "Close the latch valve on the stuck/leaking attitude jet and re-allocate control pulses. Mitigates 90% of that jet's flow and attitude disturbance; cruise path is unaffected.",
+      "kind": "attitude",
+      "missions": ["deep-space"],
+      "when": { "roles": ["attitude_thrusters"], "faultTypes": ["thruster_stuck", "propellant_leak"] },
+      "effects": { "mitigations": [{ "roles": ["attitude_thrusters"], "faultTypes": ["thruster_stuck", "propellant_leak"], "factor": 0.9 }] },
+      "tags": ["ADCS", "PROPULSION"],
+      "risk": 0.22
+    },
+    {
+      "id": "computer-watchdog-recovery",
+      "label": "Watchdog reset & reload safe software",
+      "shortLabel": "Watchdog recovery",
+      "description": "Force a watchdog reset, switch memory banks and reload the last verified flight software image with task shedding. Mitigates 45% of computer/recorder faults.",
+      "kind": "obc",
+      "when": { "roles": ["computer", "recorder", "receiver", "attitude_sensor"], "faultTypes": ["computer_fault"] },
+      "effects": { "mitigations": [{ "roles": ["computer", "recorder", "receiver", "attitude_sensor"], "faultTypes": ["computer_fault"], "factor": 0.45 }], "payloadCapacityPenaltyPct": 12 },
+      "tags": ["OBC"],
+      "risk": 0.23
+    },
+    {
+      "id": "structure-slew-limits",
+      "label": "Throttle slews & isolate structural excitation",
+      "shortLabel": "Slew damping",
+      "description": "Lower attitude slew rates, notch structural modes and route science around disturbed sensors. Mitigates 35% of structural vibration consequences.",
+      "kind": "structure",
+      "when": { "roles": ["structure", "mechanism"], "faultTypes": ["structural_fault", "mechanism_jam"] },
+      "effects": { "mitigations": [{ "roles": ["structure", "mechanism"], "faultTypes": ["structural_fault", "mechanism_jam"], "factor": 0.35 }], "payloadCapacityPenaltyPct": 18 },
+      "tags": ["STRUCTURE", "PAYLOAD", "ADCS"],
+      "risk": 0.16
+    }
+  ]
+}

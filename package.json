@@ -1,0 +1,27 @@
+{
+  "name": "sentinel-satellite-simulator",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SENTINEL — 3D interactive satellite failure, fault-propagation and autonomous reconfiguration simulator",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "generate:dataset": "node tools/generate_dataset.mjs",
+    "train": "python tools/train_random_forest.py"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "chart.js": "^4.6.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.1.2",
+    "vite": "^8.4.5"
+  }
+}

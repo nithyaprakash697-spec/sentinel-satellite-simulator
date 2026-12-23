@@ -1,0 +1,12 @@
+﻿import fs from 'node:fs';
+import { loadStaticDataNode, missionBundleNode } from '../src/data/nodeData.js';
+import { AutonomousController } from '../src/controller/AutonomousController.js';
+const sd = loadStaticDataNode(); const rf = JSON.parse(fs.readFileSync('public/ml/fault-random-forest.json','utf8'));
+const c = new AutonomousController({ bundle: missionBundleNode(sd,'deep-space'), rfBundle: rf, verifyTicks: 6 });
+console.log('baseline', c.getSnapshot().tick, c.getSnapshot().mode, c.getSnapshot().activity.length);
+c.injectFault({componentId:'vg-star-tracker', faultType:'sensor_drift', severity:'severe'});
+for (let i=0;i<12;i++) c.tick();
+const s = c.getSnapshot();
+console.log('tick', s.tick, 'mode', s.mode, 'pipeline', s.pipeline.id, s.pipeline.status, 'activity', s.activity.length);
+console.log(s.pipeline.verification.summary);
+console.log('activity kinds', s.activity.map(a=>a.kind+':'+a.text.slice(0,70)).join('\n'));

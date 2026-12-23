@@ -1,0 +1,260 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useGLTF, Stars, Line, OrbitControls } from '@react-three/drei';
+import { publicUrl } from '../data/publicUrl.js';
+import {
+  QUALITY_PRESETS,
+  voyagerPlannedPath,
+  voyagerActualPath,
+  makeGlowTexture,
+} from './paths.js';
+import SpacecraftModel from './SpacecraftModel.jsx';
+
+const SUN_POS = [48, 22, -95];
+const EARTH_POS = [-36, -16, -78];
+const OVERVIEW_CAM = [0.6, 1.9, 9.6];
+const FOCUS_CAM = [0.35, 1.05, 5.6];
+const LOOK_AT = [0, 0.05, 0.1];
+
+function useSunMap() {
+  const sun = useGLTF(publicUrl('assets/models/sun/sun.glb'), false, false);
+  return useMemo(() => {
+    let found = null;
+    sun.scene.traverse((o) => {
+      if (found || !o.isMesh) return;
+      const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      found = mat?.emissiveMap || mat?.map || null;
+    });
+    return found;
+  }, [sun]);
+}
+
+export default function DeepSpaceWorld({
+  mission,
+  snapshot,
+  hotspots,
+  selectedId,
+  onSelect,
+  quality = 'MEDIUM',
+  autoRotate = true,
+  focus = false,
+  resetNonce = 0,
+  showMarkers = true,
+  onReady,
+}) {
+  const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
+  const sunMap = useSunMap();
+  const sunGlow = useMemo(() => makeGlowTexture('rgba(255,238,196,0.95)', 'rgba(255,150,70,0)'), []);
+  const earthGlow = useMemo(() => makeGlowTexture('rgba(120,190,255,0.95)', 'rgba(40,90,255,0)'), []);
+  const nebulaA = useMemo(() => makeGlowTexture('rgba(128,104,255,0.5)', 'rgba(20,10,60,0)'), []);
+  const nebulaB = useMemo(() => makeGlowTexture('rgba(64,150,255,0.42)', 'rgba(6,20,60,0)'), []);
+  useEffect(
+    () => () => {
+      sunGlow.dispose();
+      earthGlow.dispose();
+      nebulaA.dispose();
+      nebulaB.dispose();
+    },
+    [sunGlow, earthGlow, nebulaA, nebulaB],
+  );
+
+  const planned = useMemo(() => voyagerPlannedPath(), []);
+  const pathDots = useMemo(
+    () => planned.filter((_, i) => i > 0 && i < planned.length - 1).map((p) => p),
+    [planned],
+  );
+  const deviationKm = snapshot.health?.orbit?.deviationKm ?? 0;
+  const actual = useMemo(() => voyagerActualPath(deviationKm), [deviationKm]);
+  const thrusting = deviationKm > 0.05;
+
+  const probeRef = useRef(null);
+  const plumeRef = useRef(null);
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls);
+  const anim = useRef({
+    active: false,
+    t: 0,
+    camFrom: new THREE.Vector3(),
+    camTo: new THREE.Vector3(),
+    tgtFrom: new THREE.Vector3(),
+    tgtTo: new THREE.Vector3(),
+  });
+
+  useEffect(() => {
+    onReady?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!controls) return;
+    const a = anim.current;
+    a.camFrom.copy(camera.position);
+    a.tgtFrom.copy(controls.target);
+    const cam = focus ? FOCUS_CAM : OVERVIEW_CAM;
+    a.camTo.set(cam[0], cam[1], cam[2]);
+    a.tgtTo.set(LOOK_AT[0], LOOK_AT[1], LOOK_AT[2]);
+    a.t = 0;
+    a.active = true;
+  }, [focus, resetNonce, controls, camera]);
+
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const el = state.clock.elapsedTime;
+    const pointing = snapshot.health?.adcs?.pointingErrorDeg ?? 0.04;
+    const wobble = Math.max(0.035, Math.min(0.34, pointing / 14));
+    if (probeRef.current) {
+      probeRef.current.position.y = Math.sin(el * 0.55) * 0.07;
+      probeRef.current.rotation.x = Math.sin(el * 7.1 + 0.4) * wobble * 0.4;
+      probeRef.current.rotation.z = Math.sin(el * 0.33) * 0.06 + Math.sin(el * 9.3) * wobble * 0.5;
+    }
+    if (plumeRef.current) {
+      plumeRef.current.visible = thrusting;
+      if (thrusting) {
+        const flick = 0.65 + 0.35 * Math.sin(el * 42) * Math.sin(el * 17);
+        plumeRef.current.scale.setScalar(Math.min(1.4, 0.65 + Math.min(0.9, deviationKm / 30)) * (0.8 + flick * 0.4));
+      }
+    }
+
+    const a = anim.current;
+    if (controls) {
+      if (a.active) {
+        a.t = Math.min(1, a.t + dt / 0.95);
+        const e = a.t < 0.5 ? 4 * a.t ** 3 : 1 - (-2 * a.t + 2) ** 3 / 2;
+        camera.position.lerpVectors(a.camFrom, a.camTo, e);
+        controls.target.lerpVectors(a.tgtFrom, a.tgtTo, e);
+        if (a.t >= 1) a.active = false;
+      }
+      controls.update();
+    }
+  });
+
+  const linkMarginDb = snapshot.health?.comm?.linkMarginDb ?? 6.5;
+  const beamOpacity = Math.max(0.08, Math.min(0.7, 0.14 + linkMarginDb / 26));
+  const beamColor = linkMarginDb < 1.5 ? '#ff6774' : '#8fb6ff';
+  const earthDir = useMemo(() => new THREE.Vector3(...EARTH_POS).normalize(), []);
+  const beamEnd = useMemo(() => {
+    const v = earthDir.clone().multiplyScalar(30);
+    return [v.x, v.y, v.z];
+  }, [earthDir]);
+
+  return (
+    <>
+      <color attach="background" args={['#02030a']} />
+      <ambientLight intensity={0.34} color="#7284ff" />
+      <directionalLight position={[14, 7, -24]} intensity={2.5} color="#fff0d8" />
+      <directionalLight position={[4, 3, 8]} intensity={0.6} color="#8ea8ff" />
+
+      <Stars radius={150} depth={80} count={Math.round(preset.stars * 1.3)} factor={6} saturation={0.2} fade speed={0.3} />
+
+      {/* Distant nebula-like depth washes (generated, not imagery) */}
+      <sprite position={[34, 12, -78]} scale={[66, 66, 1]}>
+        <spriteMaterial map={nebulaA} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </sprite>
+      <sprite position={[-46, -14, -60]} scale={[52, 52, 1]}>
+        <spriteMaterial map={nebulaB} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </sprite>
+
+      {/* Distant Sun */}
+      <group position={SUN_POS}>
+        <mesh>
+          <sphereGeometry args={[5.6, 28, 20]} />
+          <meshBasicMaterial map={sunMap} color="#fff0c4" toneMapped={false} />
+        </mesh>
+        <sprite scale={[52, 52, 1]}>
+          <spriteMaterial map={sunGlow} color="#ffd08a" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        </sprite>
+      </group>
+
+      {/* Distant Earth marker (illustrative scale, not to scale) */}
+      <group position={EARTH_POS}>
+        <mesh>
+          <sphereGeometry args={[0.7, 20, 14]} />
+          <meshBasicMaterial color="#57b0ff" toneMapped={false} />
+        </mesh>
+        <sprite scale={[6.4, 6.4, 1]}>
+          <spriteMaterial map={earthGlow} transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        </sprite>
+      </group>
+
+      {/* Illustrative planned cruise path (cyan) */}
+      <Line points={planned} color="#5cecff" lineWidth={1.6} transparent opacity={0.5} dashed dashSize={0.6} gapSize={0.4} />
+      {pathDots.map((p, i) => (
+        <mesh key={i} position={p}>
+          <sphereGeometry args={[0.055, 8, 8]} />
+          <meshBasicMaterial color="#5cecff" transparent opacity={0.72} toneMapped={false} />
+        </mesh>
+      ))}
+
+      {/* Red observed path ONLY when the simulation has a real deviation */}
+      {actual && (
+        <>
+          <Line points={actual} color="#ff5566" lineWidth={2.6} transparent opacity={0.96} />
+          <mesh position={actual[actual.length - 1]}>
+            <sphereGeometry args={[0.14, 12, 12]} />
+            <meshBasicMaterial color="#ff5566" toneMapped={false} />
+          </mesh>
+        </>
+      )}
+
+      {/* Probe-to-Earth downlink beam */}
+      {preset.beam && (
+        <Line
+          points={[
+            [0, 0, 0],
+            beamEnd,
+          ]}
+          color={beamColor}
+          lineWidth={1.1}
+          transparent
+          opacity={beamOpacity}
+          dashed
+          dashSize={0.7}
+          gapSize={0.5}
+        />
+      )}
+
+      {/* Voyager 1 probe */}
+      <group ref={probeRef}>
+        <SpacecraftModel
+          modelUrl={publicUrl(mission.model)}
+          dracoPath={publicUrl('assets/draco/')}
+          scale={mission.modelScale ?? 1.9}
+          rotation={mission.modelRotation ?? [0, 0, 0]}
+          hotspots={hotspots}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          showMarkers={showMarkers}
+        />
+        {/* Unplanned TCM plume, shown only while a real trajectory deviation exists */}
+        <group rotation={mission.modelRotation ?? [0, 0, 0]} scale={mission.modelScale ?? 1.9}>
+          <mesh ref={plumeRef} position={[0.27, -0.7, 0.1]} rotation={[Math.PI, 0, -0.55]} visible={false}>
+            <coneGeometry args={[0.055, 0.52, 10, 1, true]} />
+            <meshBasicMaterial
+              color="#ffb066"
+              transparent
+              opacity={0.85}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </group>
+      </group>
+
+      <OrbitControls
+        makeDefault
+        enablePan={false}
+        enableDamping
+        dampingFactor={0.08}
+        rotateSpeed={0.5}
+        zoomSpeed={0.65}
+        minDistance={3.4}
+        maxDistance={17}
+        autoRotate={autoRotate && !focus}
+        autoRotateSpeed={0.28}
+      />
+    </>
+  );
+}

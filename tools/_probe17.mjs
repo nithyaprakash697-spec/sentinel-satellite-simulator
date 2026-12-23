@@ -1,0 +1,17 @@
+﻿import fs from 'node:fs';
+import { loadStaticDataNode, missionBundleNode } from '../src/data/nodeData.js';
+import { AutonomousController } from '../src/controller/AutonomousController.js';
+const sd = loadStaticDataNode(); const rf = JSON.parse(fs.readFileSync('public/ml/fault-random-forest.json','utf8'));
+const c = new AutonomousController({ bundle: missionBundleNode(sd,'earth-orbit'), rfBundle: rf, verifyTicks: 8 });
+c.injectFault({componentId:'hst-rwa-1',faultType:'actuator_stuck',severity:'severe'});
+let s; for(let i=0;i<4;i++) s=c.tick();
+console.log('structured', JSON.stringify(s.ai.structured, null, 1).slice(0,2600));
+console.log('suspectedSubsystems', JSON.stringify(s.ai.suspectedSubsystems));
+console.log('suspectedComponents', JSON.stringify(s.ai.suspectedComponents).slice(0,600));
+console.log('topFeatures', JSON.stringify(s.ai.topFeatures.slice(0,2)));
+console.log('voteRanking', JSON.stringify(s.ai.voteRanking.slice(0,3)));
+console.log('anomalousChannels', JSON.stringify(s.ai.anomalousChannels.slice(0,2)));
+console.log('health keys/vals earth', JSON.stringify(s.health).slice(0,1400));
+console.log('reconfigs', JSON.stringify(s.reconfigs).slice(0,500));
+console.log('faults[0]', JSON.stringify(s.faults[0]));
+console.log('ai.modelMeta', JSON.stringify(s.ai.modelMeta));
