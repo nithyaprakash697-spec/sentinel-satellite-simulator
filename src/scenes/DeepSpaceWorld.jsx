@@ -88,6 +88,12 @@ export default function DeepSpaceWorld({
 
   const probeRef = useRef(null);
   const plumeRef = useRef(null);
+  const pointingRef = useRef(snapshot.health?.adcs?.pointingErrorDeg ?? 0.04);
+  const thrustingRef = useRef(thrusting);
+  const deviationRef = useRef(deviationKm);
+  pointingRef.current = snapshot.health?.adcs?.pointingErrorDeg ?? 0.04;
+  thrustingRef.current = thrusting;
+  deviationRef.current = deviationKm;
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls);
   const anim = useRef({
@@ -133,7 +139,7 @@ export default function DeepSpaceWorld({
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const el = state.clock.elapsedTime;
-    const pointing = snapshot.health?.adcs?.pointingErrorDeg ?? 0.04;
+    const pointing = pointingRef.current;
     const wobble = Math.max(0.035, Math.min(0.34, pointing / 14));
     if (probeRef.current) {
       probeRef.current.position.y = Math.sin(el * 0.55) * 0.07;
@@ -141,10 +147,12 @@ export default function DeepSpaceWorld({
       probeRef.current.rotation.z = Math.sin(el * 0.33) * 0.06 + Math.sin(el * 9.3) * wobble * 0.5;
     }
     if (plumeRef.current) {
-      plumeRef.current.visible = thrusting;
-      if (thrusting) {
+      plumeRef.current.visible = thrustingRef.current;
+      if (thrustingRef.current) {
         const flick = 0.65 + 0.35 * Math.sin(el * 42) * Math.sin(el * 17);
-        plumeRef.current.scale.setScalar(Math.min(1.4, 0.65 + Math.min(0.9, deviationKm / 30)) * (0.8 + flick * 0.4));
+        plumeRef.current.scale.setScalar(
+          Math.min(1.4, 0.65 + Math.min(0.9, deviationRef.current / 30)) * (0.8 + flick * 0.4),
+        );
       }
     }
 
@@ -156,6 +164,10 @@ export default function DeepSpaceWorld({
         camera.position.lerpVectors(a.camFrom, a.camTo, e);
         controls.target.lerpVectors(a.tgtFrom, a.tgtTo, e);
         if (a.t >= 1) a.active = false;
+      }
+      if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+        camera.position.set(OVERVIEW_CAM[0], OVERVIEW_CAM[1], OVERVIEW_CAM[2]);
+        controls.target.set(LOOK_AT[0], LOOK_AT[1], LOOK_AT[2]);
       }
       controls.update();
     }

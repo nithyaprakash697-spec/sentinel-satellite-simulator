@@ -21,6 +21,12 @@ function verificationLabel(verification, mode) {
   if (mode === 'MISSION LOSS' || verification.status === 'failed') {
     return { text: 'Mission Recovery Failed', tone: 'red' };
   }
+  if (verification.status === 'blocked') {
+    return { text: 'No Safe Recovery', tone: 'red' };
+  }
+  if (verification.status === 'held') {
+    return { text: mode === 'SAFE MODE' ? 'Safe Mode' : 'Configuration Held', tone: 'amber' };
+  }
   if (mode === 'SAFE MODE') {
     return { text: 'Safe Mode', tone: 'amber' };
   }
@@ -30,9 +36,6 @@ function verificationLabel(verification, mode) {
   }
   if (verdict.includes('partial')) {
     return { text: 'Partially Recovered', tone: 'cyan' };
-  }
-  if (verdict.includes('safe')) {
-    return { text: 'Safe Mode', tone: 'amber' };
   }
   return { text: 'Mission Degraded', tone: 'amber' };
 }
