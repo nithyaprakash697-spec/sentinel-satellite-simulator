@@ -1,11 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import * as THREE from 'three';
 import { useGLTF, Html } from '@react-three/drei';
 
 /**
  * Load a GLB with the local Draco decoder only when required and normalize it
  * into a 2-unit bounding box centred on the origin. Geometry/materials come
- * from the shared useGLTF cache; nothing is duplicated per render.
+ * from the shared useGLTF cache; nothing is duplicated or disposed per render.
  */
 export function useNormalizedModel(modelUrl, dracoPath) {
   const gltf = useGLTF(modelUrl, dracoPath || false, false);
@@ -23,6 +23,19 @@ export function useNormalizedModel(modelUrl, dracoPath) {
     inner.scale.setScalar(s);
     const clone = source.clone(true);
     clone.position.copy(center).multiplyScalar(-s);
+    clone.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (obj.geometry && !obj.geometry.boundingSphere) {
+        obj.geometry.computeBoundingSphere();
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m?.map && m.map.colorSpace !== THREE.SRGBColorSpace) {
+          m.map.colorSpace = THREE.SRGBColorSpace;
+          m.map.needsUpdate = true;
+        }
+      }
+    });
     inner.add(clone);
     normalized.add(inner);
     return normalized;
@@ -38,10 +51,9 @@ const STATUS_LABEL = {
 };
 
 /**
- * Spacecraft renderer: mission GLB + clickable component hotspots that mirror
- * the left-hand component list. Marker status comes from the propagation graph.
+ * Memoized spacecraft renderer: mission GLB + clickable component hotspots.
  */
-export default function SpacecraftModel({
+const SpacecraftModel = memo(function SpacecraftModel({
   modelUrl,
   dracoPath,
   scale = 1,
@@ -86,4 +98,6 @@ export default function SpacecraftModel({
         })}
     </group>
   );
-}
+});
+
+export default SpacecraftModel;

@@ -25,6 +25,10 @@ function useSunMap() {
       if (found || !o.isMesh) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       found = mat?.emissiveMap || mat?.map || null;
+      if (found) {
+        found.colorSpace = THREE.SRGBColorSpace;
+        found.needsUpdate = true;
+      }
     });
     return found;
   }, [sun]);
@@ -87,8 +91,22 @@ export default function DeepSpaceWorld({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Cancel any camera transition the moment the user drags or zooms.
+  useEffect(() => {
+    if (!controls) return undefined;
+    const cancel = () => {
+      anim.current.active = false;
+    };
+    controls.addEventListener('start', cancel);
+    return () => controls.removeEventListener('start', cancel);
+  }, [controls]);
+
   useEffect(() => {
     if (!controls) return;
+    if (cameraMode === 'free' && resetNonce === 0) {
+      anim.current.active = false;
+      return;
+    }
     const a = anim.current;
     a.camFrom.copy(camera.position);
     a.tgtFrom.copy(controls.target);
@@ -96,7 +114,7 @@ export default function DeepSpaceWorld({
     a.camTo.set(cam[0], cam[1], cam[2]);
     a.tgtTo.set(LOOK_AT[0], LOOK_AT[1], LOOK_AT[2]);
     a.t = 0;
-    a.active = cameraMode !== 'free' || resetNonce > 0;
+    a.active = true;
   }, [focus, cameraMode, resetNonce, controls, camera]);
 
   useFrame((state, rawDt) => {

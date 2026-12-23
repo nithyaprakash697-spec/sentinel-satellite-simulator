@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy } from 'react';
+import React, { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { publicUrl } from '../data/publicUrl.js';
@@ -71,6 +71,31 @@ export default function SceneCanvas({
 }) {
   const isEarth = mission.id === 'earth-orbit';
   const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS.MEDIUM;
+  const [contextLost, setContextLost] = useState(false);
+
+  const handleCreated = useCallback(({ gl }) => {
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = 1.05;
+    gl.outputColorSpace = THREE.SRGBColorSpace;
+
+    const canvas = gl.domElement;
+    const onLost = (e) => {
+      e.preventDefault();
+      console.warn('[SENTINEL] WebGL context lost — awaiting browser restore.');
+      setContextLost(true);
+    };
+    const onRestored = () => {
+      console.info('[SENTINEL] WebGL context restored.');
+      setContextLost(false);
+    };
+    canvas.addEventListener('webglcontextlost', onLost, false);
+    canvas.addEventListener('webglcontextrestored', onRestored, false);
+  }, []);
+
+  useEffect(() => {
+    // Keep contextLost flag reset when switching missions cleanly.
+    setContextLost(false);
+  }, [mission.id]);
 
   if (typeof window !== 'undefined' && !webglAvailable()) {
     return <SceneFallback mission={mission} />;
@@ -87,20 +112,18 @@ export default function SceneCanvas({
         dpr={preset.dpr}
         camera={
           isEarth
-            ? { fov: 42, position: [0, 4.4, 16.0], near: 0.1, far: 420 }
-            : { fov: 40, position: [0.4, 1.5, 7.6], near: 0.05, far: 520 }
+            ? { fov: 42, position: [0, 4.4, 16.5], near: 0.25, far: 280 }
+            : { fov: 40, position: [0.4, 1.5, 7.6], near: 0.15, far: 340 }
         }
         gl={{
           antialias: quality !== 'LOW',
           alpha: false,
-          powerPreference: 'high-performance',
+          powerPreference: 'default',
           stencil: false,
+          failIfMajorPerformanceCaveat: false,
         }}
-        performance={{ min: 0.5 }}
-        onCreated={({ gl }) => {
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.05;
-        }}
+        resize={{ scroll: false, debounce: { scroll: 50, resize: 80 } }}
+        onCreated={handleCreated}
       >
         <Suspense fallback={null}>
           {isEarth ? (
@@ -134,6 +157,14 @@ export default function SceneCanvas({
           )}
         </Suspense>
       </Canvas>
+      {contextLost && (
+        <div className="scene-fallback" role="status">
+          <div className="scene-fallback__panel">
+            <strong>Graphics context interrupted</strong>
+            <span>Restoring WebGL renderer automatically…</span>
+          </div>
+        </div>
+      )}
     </SceneErrorBoundary>
   );
 }
